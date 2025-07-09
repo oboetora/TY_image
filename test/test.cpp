@@ -16,5 +16,7 @@ int main() {
     auto saved = saveImage(img, InputBitDepth::Bit8);
     std::cout << "First pixel value (uint8): " << saved[0] << std::endl;
 
+    saveImageToRaw("./image/output_8bit.raw", img, 8, false);
+
     return 0;
 }
