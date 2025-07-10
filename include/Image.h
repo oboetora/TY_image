@@ -2,6 +2,7 @@
 #include <cstring>   // for memset
 #include <stdexcept>
 
+// develop branch
 class Image {
 public:
     int width;
