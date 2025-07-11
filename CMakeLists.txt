@@ -9,13 +9,9 @@ include_directories(include)
 
 # ソースファイル（srcはサブディレクトリなし）
 set(SOURCES
-    src/Image.cpp
+    src/ImageND.cpp
     src/Filter.cpp
     src/IO.cpp
-
-    src/Image3D.cpp
-    src/Filter3D.cpp
-    src/IO3D.cpp
 )
 
 # ライブラリ作成
