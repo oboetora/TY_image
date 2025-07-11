@@ -1,8 +1,8 @@
 #include <iostream>
 #include <vector>
-#include "Image.h"
-#include "IO.h"
-#include "Filter.h"
+#include "Image/Image.h"
+#include "Image/IO.h"
+#include "Image/Filter.h"
 
 int main() {
     const int width = 1280, height = 1024;
