@@ -1,5 +1,5 @@
 #pragma once
-#include "Image.h"
+#include "ImageND.h" // ImageND が定義されているヘッダファイル
 #include <vector>
 #include <algorithm>
 #include <cstdint>
@@ -12,21 +12,6 @@ enum class InputBitDepth {
     Bit10,
     Float
 };
-
-inline Image loadImage(const std::vector<uint16_t>& rawData, int width, int height, InputBitDepth bitDepth) {
-    if (rawData.size() != static_cast<size_t>(width * height))
-        throw std::runtime_error("Input size mismatch");
-
-    Image img(width, height);
-    float maxVal = (bitDepth == InputBitDepth::Bit8) ? 255.0f :
-                   (bitDepth == InputBitDepth::Bit10) ? 1023.0f :
-                   1.0f;
-
-    for (size_t i = 0; i < rawData.size(); ++i) {
-        img.data[i] = static_cast<float>(rawData[i]) / maxVal;
-    }
-    return img;
-}
 
 // 16bitリトル・ビッグエンディアン読み取り
 inline uint16_t readUInt16(const uint8_t* bytes, bool littleEndian) {
@@ -46,15 +31,16 @@ inline void swapDouble(double& val) {
     std::swap(p[3], p[4]);
 }
 
-// 新しいImage(float*) 用 raw読み込み関数
-inline bool loadImageFromRaw(const std::string& filename, Image& image, int bitDepth, bool littleEndian) {
+// 新しいImageND(float*) 用 raw読み込み関数
+inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bitDepth, bool littleEndian) {
     std::ifstream file(filename, std::ios::binary);
     if (!file.is_open()) {
         std::cerr << "Failed to open file: " << filename << std::endl;
         return false;
     }
 
-    const size_t pixelCount = static_cast<size_t>(image.width) * image.height;
+    const size_t pixelCount = static_cast<size_t>(image.width) * image.height * image.depth; // 3次元対応
+    std::cout << "pixelCount: " << pixelCount << std::endl;
 
     if (bitDepth == 8) {
         std::vector<uint8_t> buffer(pixelCount);
@@ -128,30 +114,14 @@ inline bool loadImageFromRaw(const std::string& filename, Image& image, int bitD
     return true;
 }
 
-
-inline std::vector<uint16_t> saveImage(const Image& img, InputBitDepth bitDepth) {
-    float maxVal = (bitDepth == InputBitDepth::Bit8) ? 255.0f :
-                   (bitDepth == InputBitDepth::Bit10) ? 1023.0f :
-                   1.0f;
-
-    std::vector<uint16_t> output(img.width * img.height);
-    for (size_t i = 0; i < output.size(); ++i) {
-        float val = img.data[i] * maxVal;
-        val = std::max(0.0f, std::min(val, maxVal));
-        output[i] = static_cast<uint16_t>(val + 0.5f);
-    }
-    return output;
-}
-
-
-inline bool saveImageToRaw(const std::string& filename, const Image& image, int bitDepth, bool littleEndian) {
+inline bool saveImageToRaw(const std::string& filename, const ImageND& image, int bitDepth, bool littleEndian) {
     std::ofstream file(filename, std::ios::binary);
     if (!file.is_open()) {
         std::cerr << "Failed to open file for saving: " << filename << std::endl;
         return false;
     }
 
-    const size_t pixelCount = static_cast<size_t>(image.width) * image.height;
+    const size_t pixelCount = static_cast<size_t>(image.width) * image.height * image.depth; // 3次元対応
 
     if (bitDepth == 8) {
         // float → uint8_t
