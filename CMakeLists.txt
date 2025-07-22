@@ -11,7 +11,7 @@ include_directories(include)
 set(SOURCES
     src/ImageND.cpp
     src/Filter.cpp
-    src/IO.cpp
+    src/RawIO.cpp
 )
 
 # ライブラリ作成
