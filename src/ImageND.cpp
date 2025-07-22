@@ -2,6 +2,8 @@
 #include <cstring>       // for memset, memcpy
 #include <stdexcept>     // for std::out_of_range
 #include <algorithm>     // for std::clamp
+#include <vector>
+#include <iostream>
 
 // コンストラクタ
 ImageND::ImageND(int w, int h, int d)
@@ -78,6 +80,58 @@ const float& ImageND::at(int x, int y, int z) const {
     if (x < 0 || x >= width || y < 0 || y >= height || z < 0 || z >= depth)
         throw std::out_of_range("Index out of bounds");
     return data[static_cast<size_t>(z) * width * height + y * width + x];
+}
+
+
+ImageND ImageND::crop(int x0, int y0, int z0, int cw, int ch, int cd) {
+    ImageND cropped(cw, ch, cd);
+    for (int z = 0; z < cd; ++z) {
+        for (int y = 0; y < ch; ++y) {
+            for (int x = 0; x < cw; ++x) {
+                cropped.at(x, y, z) = this->at(x0 + x, y0 + y, z0 + z);
+            }
+        }
+    }
+    return cropped;
+}
+
+double ImageND::getAverage() const {
+    if (data == nullptr) {
+        std::cerr << "Image data is empty." << std::endl;
+        return 0.0;
+    }
+
+    size_t totalSize = static_cast<size_t>(width) * height * depth;
+    double sum = 0.0;
+
+    for (size_t i = 0; i < totalSize; ++i) {
+        sum += data[i];
+    }
+
+    return sum / static_cast<double>(totalSize);
+}
+
+
+std::vector<double> ImageND::getAverageProfile() {
+    std::vector<double> result;
+    result.reserve(depth);
+    if (data == nullptr) {
+        std::cerr << "Image data is empty." << std::endl;
+        return result;
+    }
+
+    size_t sliceSize = static_cast<size_t>(width) * height;
+
+    for (int d = 0; d < depth; ++d) {
+        double sum = 0.0;
+        for (size_t i = 0; i < sliceSize; ++i) {
+            int index = d * sliceSize + i;
+            sum += data[index];
+        }
+        result.push_back(sum / static_cast<double>(sliceSize));
+    }
+
+    return result;
 }
 
 // 全要素をゼロクリア

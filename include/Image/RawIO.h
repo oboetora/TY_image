@@ -54,6 +54,7 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
             image.data[i] = static_cast<float>(buffer[i]) * invMax;
         }
     }
+    
     else if (bitDepth == 10) {
         std::vector<uint8_t> buffer(pixelCount * 2);
         if (!file.read(reinterpret_cast<char*>(buffer.data()), buffer.size())) {
@@ -66,7 +67,9 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
             uint16_t value = readUInt16(&buffer[i * 2], littleEndian) & 0x03FF;
             image.data[i] = static_cast<float>(value) * invMax;
         }
-    }else if (bitDepth == 32) {
+    }
+    
+    else if (bitDepth == 32) {
         // 32bit float → float (そのまま)
         size_t byteSize = pixelCount * sizeof(float);
         std::vector<float> buffer(pixelCount);
@@ -86,7 +89,9 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
 
         // コピー
         std::memcpy(image.data, buffer.data(), byteSize);
-    }else if (bitDepth == 64) {
+    }
+    
+    else if (bitDepth == 64) {
         size_t byteSize = pixelCount * sizeof(double);
         std::vector<double> buffer(pixelCount);
         if (!file.read(reinterpret_cast<char*>(buffer.data()), byteSize)) {
@@ -105,6 +110,7 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
             image.data[i] = static_cast<float>(buffer[i]);
         }
     }
+    
     else {
         std::cerr << "Unsupported bit depth: " << bitDepth << std::endl;
         return false;
@@ -113,6 +119,35 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
     file.close();
     return true;
 }
+
+// iomanip使わずに連番ファイル名を作成
+inline std::string makeFrameFilenameNoManip(const std::string& baseFilename, int frameIndex) {
+    return baseFilename + "frame_" + std::to_string(frameIndex) + ".raw";
+}
+
+inline bool loadImageStackFromRaw(const std::string& baseFilename, ImageND& image, int bitDepth, bool littleEndian) {
+    const size_t frameSize = static_cast<size_t>(image.width) * image.height;
+    if (image.depth <= 0) {
+        std::cerr << "Invalid image depth: " << image.depth << std::endl;
+        return false;
+    }
+
+    for (int z = 0; z < image.depth; ++z) {
+        ImageND frame(image.width, image.height, 1);
+
+        std::string filename = makeFrameFilenameNoManip(baseFilename, z);
+        if (!loadImageFromRaw(filename, frame, bitDepth, littleEndian)) {
+            std::cerr << "Failed to load frame " << z << " from file: " << filename << std::endl;
+            return false;
+        }
+
+        // フレームデータをImageNDの該当位置にコピー
+        std::memcpy(image.data + z * frameSize, frame.data, frameSize * sizeof(float));
+    }
+    return true;
+}
+
+
 
 inline bool saveImageToRaw(const std::string& filename, const ImageND& image, int bitDepth, bool littleEndian) {
     std::ofstream file(filename, std::ios::binary);
@@ -137,6 +172,7 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
             return false;
         }
     }
+
     else if (bitDepth == 10) {
         // float → uint16_t (10bit)
         std::vector<uint8_t> buffer(pixelCount * 2);
@@ -159,6 +195,7 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
             return false;
         }
     }
+
     else if (bitDepth == 32) {
         // float → float (そのまま書き出し)
         size_t byteSize = pixelCount * sizeof(float);
@@ -170,9 +207,9 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
         } else {
             for (size_t i = 0; i < pixelCount; ++i) {
                 float val = image.data[i];
-                uint8_t* p = reinterpret_cast<uint8_t*>(&val);
-                std::swap(p[0], p[3]);
-                std::swap(p[1], p[2]);
+                // uint8_t* p = reinterpret_cast<uint8_t*>(&val);
+                // std::swap(p[0], p[3]);
+                // std::swap(p[1], p[2]);
                 buffer[i] = val;
             }
         }
@@ -182,6 +219,7 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
             return false;
         }
     }
+
     else {
         std::cerr << "Unsupported bit depth for saving: " << bitDepth << std::endl;
         return false;
@@ -189,4 +227,48 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
 
     file.close();
     return true;
+}
+
+#include <string>
+
+
+
+inline bool saveImageStackToRaw(const std::string& baseFilename, const ImageND& image, int bitDepth, bool littleEndian) {
+    const size_t frameSize = static_cast<size_t>(image.width) * image.height;
+    for (int z = 0; z < image.depth; ++z) {
+        ImageND frame(image.width, image.height, 1);
+        for (size_t i = 0; i < frameSize; ++i) {
+            frame.data[i] = image.data[z * frameSize + i];
+        }
+
+        std::string filename = makeFrameFilenameNoManip(baseFilename, z);
+        if (!saveImageToRaw(filename, frame, bitDepth, littleEndian)) {
+            std::cerr << "Failed to save frame " << z << " to file: " << filename << std::endl;
+            return false;
+        }
+    }
+    return true;
+}
+
+
+inline bool loadImageAuto(const std::string& baseFilename, ImageND& image, int bitDepth, bool littleEndian) {
+    if (image.depth == 1) {
+        return loadImageFromRaw(baseFilename, image, bitDepth, littleEndian);
+    } else if (image.depth > 1) {
+        return loadImageStackFromRaw(baseFilename, image, bitDepth, littleEndian);
+    } else {
+        std::cerr << "Invalid image depth: " << image.depth << std::endl;
+        return false;
+    }
+}
+
+inline bool saveImageAuto(const std::string& baseFilename, const ImageND& image, int bitDepth, bool littleEndian) {
+    if (image.depth == 1) {
+        return saveImageToRaw(baseFilename, image, bitDepth, littleEndian);
+    } else if (image.depth > 1) {
+        return saveImageStackToRaw(baseFilename, image, bitDepth, littleEndian);
+    } else {
+        std::cerr << "Invalid image depth: " << image.depth << std::endl;
+        return false;
+    }
 }

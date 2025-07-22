@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>   // for std::size_t
+#include <vector>
 class ImageND {
 public:
     int width;
@@ -28,6 +29,12 @@ public:
     // 値への参照取得（境界チェックあり）
     float& at(int x, int y, int z = 0);
     const float& at(int x, int y, int z = 0) const;
+
+    ImageND crop(int x0, int y0, int z0, int cropped_width, int cropped_height, int cropped_depth);
+
+    double getAverage() const;
+
+    std::vector< double> getAverageProfile();
 
     // 全要素をゼロクリア
     void clear();
