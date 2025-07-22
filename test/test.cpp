@@ -50,10 +50,6 @@ int main(int argc, char* argv[]) {
 
     std::cout << "First pixel after inversion: " << fimg.data[0] << std::endl;
 
-<<<<<<< HEAD
-=======
-    saveImageToRaw("../test/image/output_8bit.raw", img, 8, false);
->>>>>>> f47e726d46c9fece1b374b9295410ab6d20cbb34
 
     return 0;
 }

@@ -12,8 +12,9 @@ set(SOURCES
     src/ImageND.cpp
     src/Filter.cpp
     src/RawIO.cpp
+    src/FlatField.cpp
+    src/Cluster.cpp
 )
-
 # ライブラリ作成
 add_library(ImageLib STATIC ${SOURCES})
 
