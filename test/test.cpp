@@ -40,5 +40,16 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    ImageND fimg(width, height, depth);
+
+    if(!loadImageAuto(outputPath, fimg, bitDepthOut, littleEndian)){
+        std::cerr << "Failed to load image.\n";
+        return 1;
+    }
+    std::cout << "Load 32bit Image success" << std::endl;
+
+    std::cout << "First pixel after inversion: " << fimg.data[0] << std::endl;
+
+
     return 0;
 }

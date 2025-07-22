@@ -82,8 +82,8 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
         if (!littleEndian) {
             for (size_t i = 0; i < pixelCount; ++i) {
                 uint8_t* p = reinterpret_cast<uint8_t*>(&buffer[i]);
-                std::swap(p[0], p[3]);
-                std::swap(p[1], p[2]);
+                // std::swap(p[0], p[3]);
+                // std::swap(p[1], p[2]);
             }
         }
 
