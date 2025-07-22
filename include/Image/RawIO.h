@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include <fstream>
+#include <cstring>
 
 enum class InputBitDepth {
     Bit8,
