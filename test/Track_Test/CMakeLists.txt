@@ -49,9 +49,14 @@ set(CLUSTERLIB_SOURCES
     ../../src/Cluster.cpp
 )
 
+set(TRACKLIB_SOURCES
+    ../../src/Track.cpp
+)
+
 # ライブラリ作成
 add_library(ImageLib STATIC ${IMAGELIB_SOURCES})
 add_library(ClusterLib STATIC ${CLUSTERLIB_SOURCES})
+add_library(TrackLib STATIC ${TRACKLIB_SOURCES})
 
 # テスト実行ファイルを作成
 add_executable(test test.cpp)
@@ -61,6 +66,7 @@ target_link_libraries(test
     PRIVATE
     ImageLib
     ClusterLib
+    TrackLib
     ${ROOT_LIBS}
 )
 

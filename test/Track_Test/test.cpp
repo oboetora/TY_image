@@ -1,98 +1,113 @@
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
-#include "Image/ImageND.h"
-#include "Cluster/Cluster.h"
-#include "Cluster/Clustering.h"
-#include "SurfaceDetection/SurfaceDetection.h"
-
+#include "Track/Track.h" // Track クラスのヘッダー
+#include "Track/Tracking.h" // フィット関数のヘッダー
+#include <vector>
 #include <random>
 
-// 浮動小数点数の比較に使用する許容誤差
-const float EPSILON = 0.1f;
+TEST_CASE("Track: Get Point on Track by Z", "[track]") {
+    // Track オブジェクトを作成
+    Track track;
+    point p1 = { 1, 1.0f, 1.0f, 1.0f, 0.0f };
+    point p2 = { 2, 10.0f, 10.0f, 5.0f, 0.0f };
+    track.createTrackFromPoints(p1, p2);
 
-TEST_CASE("SurfaceDetection: Cluster Distribution Test - Detailed", "[surfacedetection]") {
-   // テスト用の ImageND オブジェクトを作成
-    int width = 100;
-    int height = 100;
-    int depth = 100; // 奥行きを 100 に変更
-    ImageND image(width, height, depth);
+    // Z 座標を指定して、直線上の点を取得
+    float z = 3.0f;
+    point p = track.getPointOnTrackByZ(z);
 
-    // テストデータを生成: 複数のクラスタを生成
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<> distrib(0, 50);
-    float clusterIntensity = 200.0f; // クラスタの輝度値
-    float backgroundIntensity = 50.0f; // 背景の輝度値
-    int clusterRadius = 5;   // クラスタの半径
-    int numClusters = 50;    // 生成するクラスタの数を 15 に変更
+    // 結果を検証
+    REQUIRE(p.z == Approx(z).epsilon(0.1f));
+    REQUIRE(p.x == Approx(6.0f).epsilon(0.1f));
+    REQUIRE(p.y == Approx(6.0f).epsilon(0.1f));
+}
 
-    // 各クラスタの位置をランダムに生成
-    std::vector<std::tuple<int, int, int>> clusterPositions;
-    for (int i = 0; i < numClusters; ++i) {
-        int x = distrib(gen) + clusterRadius; // クラスタが画像からはみ出さないように調整
-        int y = distrib(gen) + clusterRadius;
-        int z = distrib(gen) + clusterRadius;
-        clusterPositions.emplace_back(x, y, z);
+TEST_CASE("Track: Distance", "[track]") {
+    // Track オブジェクトを作成
+    Track track;
+    point p1 = { 1, 0.0f, 0.0f, 0.0f, 0.0f };
+    point p2 = { 2, 0.0f, 0.0f, 10.0f, 0.0f };
+    track.createTrackFromPoints(p1, p2);
+
+    // 点を作成
+    point p = { 3, 0.0f, 1.0f, 0.0f, 0.0f };
+
+    // 点と直線との距離を計算
+    float dist = track.distance(p);
+
+    // 結果を検証
+    REQUIRE(dist == Approx(1.0f).epsilon(0.001f));
+}
+
+TEST_CASE("Track: Linear Fit", "[track][fit]") {
+    // テスト用の点群を作成
+    std::vector<point> points = {
+        {1, 1.0f, 1.0f, 1.0f, 0.0f},
+        {2, 2.0f, 2.0f, 2.0f, 0.0f},
+        {3, 3.0f, 3.0f, 3.0f, 0.0f},
+        {4, 4.0f, 4.0f, 4.0f, 0.0f}
+    };
+
+    // 線形フィットを実行
+    Track track = linearFit(points);
+
+    // 結果を検証
+    REQUIRE(track.getPoint1().z == Approx(0.0f).epsilon(0.1f));
+    REQUIRE(track.getPoint2().z == Approx(100.0f).epsilon(0.1f));
+    REQUIRE(track.getTx() == Approx(1.0).epsilon(0.1f));
+    REQUIRE(track.getTy() == Approx(1.0).epsilon(0.1f));
+}
+
+TEST_CASE("Track: Linear Fit Fixed Point", "[track][fit]") {
+    // テスト用の点群を作成
+    std::vector<point> points = {
+        {1, 1.0f, 1.0f, 1.0f, 0.0f},
+        {2, 2.0f, 2.0f, 2.0f, 0.0f},
+        {3, 3.0f, 3.0f, 3.0f, 0.0f},
+        {4, 4.0f, 4.0f, 4.0f, 0.0f}
+    };
+
+    // 固定点を指定
+    point fixedPoint = {0, 0.0f, 0.0f, 0.0f, 0.0f};
+
+    // 線形フィットを実行
+    Track track = linearFitFixedPoint(points, fixedPoint);
+
+    // 結果を検証
+    REQUIRE(track.getPoint1().z == Approx(0.0f).epsilon(0.1f));
+    REQUIRE(track.getPoint2().z == Approx(4.0f).epsilon(0.1f));
+    REQUIRE(track.getTx() == Approx(1.0f).epsilon(0.1f));
+    REQUIRE(track.getTy() == Approx(1.0f).epsilon(0.1f));
+}
+
+
+TEST_CASE("Track: Linear Fit Fixed Point - Clean Line with Offset Fixed Point", "[track][fit]") {
+    std::vector<point> points;
+
+    // 完全な直線上の点群 (x = 2z, y = z)
+    for (int i = 0; i <= 5; ++i) {
+        float z = static_cast<float>(i);
+        float x = 2.0f * z;
+        float y = 1.0f * z;
+        points.push_back({i, x, y, z, 0.0f});
     }
 
-    // 画像データを初期化
-    for (int z = 0; z < depth; ++z) {
-        for (int y = 0; y < height; ++y) {
-            for (int x = 0; x < width; ++x) {
-                bool isClusterPixel = false;
-                for (const auto& pos : clusterPositions) {
-                    int cx = std::get<0>(pos);
-                    int cy = std::get<1>(pos);
-                    int cz = std::get<2>(pos);
-                    float distance = sqrt(pow(x - cx, 2) + pow(y - cy, 2) + pow(z - cz, 2));
-                    if (distance < clusterRadius) {
-                        isClusterPixel = true;
-                        break;
-                    }
-                }
+    // 固定点：直線上の z=1 の点 (2.0, 1.0, 1.0) を少しだけずらす
+    point fixedPoint = {999, 2.2f, 0.9f, 1.0f, 0.0f}; // x+0.2, y-0.1 のずれ
 
-                if (isClusterPixel) {
-                    image.at(x, y, z) = clusterIntensity + (float)distrib(gen); // クラスタ
-                } else {
-                    image.at(x, y, z) = backgroundIntensity + (float)distrib(gen); // 背景
-                }
-            }
-        }
-    }
+    // フィット実行
+    Track track = linearFitFixedPoint(points, fixedPoint);
 
-    // パラメータ設定
-    float zpitch = 1.0f;
-    int bins = 10; // ビン数を調整
-    int clusteringThreshold = 100;
-    int nclusterThreshold = 2; // 表面検出に必要な最小クラスタ数
-    std::string outputfilename = "test_surface.png";
-    std::string outputrootfile = "test_surface.root";
-    int method = SurfaceDetection_ClusterDistribution;
+    // 固定点を通っていることの確認
+    REQUIRE(track.getPoint1().x == Approx(fixedPoint.x).epsilon(1e-4));
+    REQUIRE(track.getPoint1().y == Approx(fixedPoint.y).epsilon(1e-4));
+    REQUIRE(track.getPoint1().z == Approx(fixedPoint.z).epsilon(1e-4));
 
-    SECTION("Clustering Stage") {
-        // クラスタリングを実行
-        std::vector<Cluster> clusters = Clustering(image, clusteringThreshold, 0);
-
-        // クラスタの数を検証
-        std::cout << "Number of clusters: " << clusters.size() << std::endl;
-        REQUIRE(clusters.size() >= numClusters / 2); // クラスタが少なくとも半分以上存在することを確認
-
-        if (clusters.size() > 0) {
-            std::cout << "Cluster 0 size: " << clusters[0].getSize() << std::endl;
-            REQUIRE(clusters[0].getSize() > 0); // 最初のクラスタのサイズが 0 より大きいことを確認
-
-            // 各クラスタの重心を検証 (Z 座標)
-            point cog1 = clusters[0].getCOG();
-            std::cout << "Cluster 0 COG: x=" << cog1.x << ", y=" << cog1.y << ", z=" << cog1.z << std::endl;
-        }
-    }
-
-    SECTION("Surface Detection Stage") {
-        // 表面検出を実行
-        std::pair<float, float> surfaces = SurfaceDetection(image, zpitch, bins, clusteringThreshold, nclusterThreshold, outputfilename, outputrootfile, method);
-
-        // 結果を検証
-        std::cout << "Surface 1: " << surfaces.first << std::endl;
-        std::cout << "Surface 2: " << surfaces.second << std::endl;
-    }
+    // tx, ty が理想の傾き（2, 1）に近いことを確認（完全一致ではないが近似）
+    REQUIRE(track.getTx() == Approx(2.0f).epsilon(0.05f));
+    REQUIRE(track.getTy() == Approx(1.0f).epsilon(0.05f));
+    REQUIRE(track.getPointOnTrackByZ(track.getPoint1().z).x == Approx(fixedPoint.x).epsilon(1e-4));
+    REQUIRE(track.getPointOnTrackByZ(track.getPoint1().z).y == Approx(fixedPoint.y).epsilon(1e-4));
+    REQUIRE(track.getPointOnTrackByZ(track.getPoint1().z).z == Approx(fixedPoint.z).epsilon(1e-4));
+    
 }
