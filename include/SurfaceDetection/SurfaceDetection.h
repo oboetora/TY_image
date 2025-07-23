@@ -13,7 +13,7 @@
 #define SurfaceDetection_ClusterDistribution 0
 
 //クラスター分布のZ射影を取得する
-std::vector< float> GetClusterCentroidZProfile(std::vector<cluster> input){
+std::vector< float> GetClusterCentroidZProfile(std::vector<Cluster> clusters){
     std::vector< float> centroidz;
     for (int i = 0;i < clusters.size(); i++) {
         Cluster cluster = clusters[i];
