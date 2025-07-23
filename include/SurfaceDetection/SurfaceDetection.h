@@ -12,17 +12,15 @@
 
 #define SurfaceDetection_ClusterDistribution 0
 
-
-
-std::vector< float> GetClusterCentroidZProfile(const ImageND& input, int threshold) {
-    std::vector< Cluster> clusters = Clustering(input, threshold);
+//クラスター分布のZ射影を取得する
+std::vector< float> GetClusterCentroidZProfile(std::vector<cluster> input){
     std::vector< float> centroidz;
     for (int i = 0;i < clusters.size(); i++) {
         Cluster cluster = clusters[i];
-        // int cw = cluster.getWidth();
-        // int ch = cluster.getHeight();
-        // int cd = cluster.getDepth();
-        // if (cw < 3 || ch < 3 || cd < 3) continue; // remove small clusters (noise)
+        int cw = cluster.getWidth();
+        int ch = cluster.getHeight();
+        int cd = cluster.getDepth();
+        if (cw < 3 || ch < 3 || cd < 3) continue; // remove small clusters (noise)
         point COG = cluster.getCOG();
         float z = COG.z;
         centroidz.push_back(z);
@@ -30,6 +28,13 @@ std::vector< float> GetClusterCentroidZProfile(const ImageND& input, int thresho
     return centroidz;
 }
 
+//画像データからダイレクトに取るやつ
+std::vector< float> GetClusterCentroidZProfile(const ImageND& input, int threshold) {
+    std::vector< Cluster> clusters = Clustering(input, threshold);
+    return GetClusterCentroidZProfile(clusters);
+}
+
+//プロファイルをスムーズにするやつ。移動平均
 std::vector<float> SmoothProfile(std::vector<float>& input) {
     std::vector<float> smoothed(input.size());
 
