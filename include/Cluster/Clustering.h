@@ -53,17 +53,15 @@ void dfsIterative3D(int startX, int startY, int startZ, const ImageND& inputImag
 std::vector<Cluster> Clustering(const ImageND& inputImage, int threshold, int method = CLST_DFS) {
 
     std::vector<Cluster> clusters;
+    // 画像サイズを取得
+    int width = inputImage.width;
+    int height = inputImage.height;
+    int depth = inputImage.depth;
+
     if(method == CLST_DFS){
-
-        // 画像サイズを取得
-        int width = inputImage.width;
-        int height = inputImage.height;
-        int depth = inputImage.depth;
-
         // 訪問済みフラグを初期化
         std::vector<std::vector<std::vector<bool>>> visited(
             depth, std::vector<std::vector<bool>>(height, std::vector<bool>(width, false)));
-
         // クラスタ ID を初期化
         int clusterId = 0;
 
@@ -81,10 +79,10 @@ std::vector<Cluster> Clustering(const ImageND& inputImage, int threshold, int me
                         dfsIterative3D(x, y, z, inputImage, currentCluster, visited, threshold);
 
                         // クラスタにボクセルを追加
-                        for (const auto& v : currentCluster) {
+                        for (int n = 0; n < currentCluster.size(); n++) {
+                            voxel v = currentCluster[n];
                             cluster.addVoxel(v);
                         }
-
                         // クラスタが空でない場合、クラスタリストに追加
                         if (cluster.getSize() > 0) {
                             clusters.push_back(cluster);
@@ -94,10 +92,13 @@ std::vector<Cluster> Clustering(const ImageND& inputImage, int threshold, int me
             }
         }
         return clusters;
-    } else {
-        return clusters;
+    }
+    else
+    {
+        std::cerr << "This method is not implemented. returned cluster is null" << std::endl;
     }
     
+    return clusters;
 }
 
 

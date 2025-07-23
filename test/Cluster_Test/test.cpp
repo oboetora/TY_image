@@ -238,11 +238,43 @@ TEST_CASE("Clustering: Multiple Clusters Test", "[clustering]") {
 }
 
 
+TEST_CASE("Clustering: 3D Clusters Test", "[clustering]") {
+    // テスト用の ImageND オブジェクトを作成
+    ImageND image(7, 7, 7);
+    // データを初期化 (複数のクラスタを作成)
+    for(int z = 0;z < image.depth; ++z){
+        for (int y = 0; y < image.height; ++y) {
+            for (int x = 0; x < image.width; ++x) {
+                if ((x >= 1 && x <= 2 && y >= 1 && y <= 2 && z >= 1 && z <= 2) ||
+                    (x >= 4 && x <= 5 && y >= 4 && y <= 5&& z >= 4 && z <= 5)) {
+                    image.at(x, y, z) = 100.0f; // クラスタの輝度値
+                } else {
+                    image.at(x, y, z) = 10.0f; // 背景の輝度値
+                }
+            }
+        }
+    }
+   
+
+    // クラスタリングを実行
+    std::vector<Cluster> clusters = Clustering(image, 50); // 閾値 50
+
+    // 結果を検証
+    REQUIRE(clusters.size() == 2); // クラスタは 2 つのはず
+    REQUIRE(clusters[0].getSize() == 8); // 各クラスタのサイズは 4 (2x2) のはず
+    REQUIRE(clusters[1].getSize() == 8);
+    REQUIRE(clusters[0].getDepth() == 2);
+    REQUIRE(clusters[1].getDepth() == 2);
+
+}
+
+
+
 TEST_CASE("Clustering: Performance Test", "[clustering][performance]") {
     // 大規模な ImageND オブジェクトを作成
-    int width = 100;
-    int height = 100;
-    int depth = 2;
+    int width = 30;
+    int height = 30;
+    int depth = 10;
     ImageND image(width, height, depth);
 
     // ランダムなデータで初期化
