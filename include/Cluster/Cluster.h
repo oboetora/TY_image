@@ -44,4 +44,4 @@ bool SaveClusters(const std::vector<Cluster>& input, const std::string& filename
 std::vector<Cluster> LoadClusters(const std::string &filename);
 
 
-#endif // CLUSTER_H
+#endif  //CLUSTER_H

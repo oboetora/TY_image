@@ -4,6 +4,7 @@
 #include "Cluster/Cluster.h"
 #include "Cluster/Clustering.h"
 #include "Image/ImageND.h"
+#include "SurfaceDetection/SurfaceDetection.h"
 
 #include <random>
 

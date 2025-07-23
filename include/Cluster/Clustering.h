@@ -102,4 +102,4 @@ std::vector<Cluster> Clustering(const ImageND& inputImage, int threshold, int me
 }
 
 
-#endif // CLUSTERING_H
+#endif //CLUSTERING_H
