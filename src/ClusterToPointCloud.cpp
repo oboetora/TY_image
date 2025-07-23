@@ -6,8 +6,8 @@ PointCloud ClusterToPointCloud::convertToPointCloudByCentroid(const std::vector<
     for (const auto& cluster : clusters) {
         point cog = cluster.getCOG();
         // 座標変換
-        cog = transformVoxelToPhysical(cog);
-        pointCloud.addPoint(cog);
+        point physicalcog = transformVoxelToPhysical(cog);
+        pointCloud.addPoint(physicalcog);
     }
     return pointCloud;
 }
@@ -23,4 +23,14 @@ PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::v
         }
     }
     return pointCloud;
+}
+
+point ClusterToPointCloud::transformVoxelToPhysical(const point& p) const {
+    point output;
+    output.id = p.id;
+    output.x = p.x * xpitch;
+    output.y = p.y * ypitch;
+    output.z = p.z * zpitch;
+    output.value = p.value;
+    return output;
 }

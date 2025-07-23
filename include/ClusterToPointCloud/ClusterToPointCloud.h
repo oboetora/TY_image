@@ -21,15 +21,7 @@ private:
     float zpitch;
 
     // 座標変換ヘルパー関数 (必要に応じて)
-    point transformVoxelToPhysical(const point& p) const {
-        point output;
-        output.id = p.id;
-        output.x = p.x * xpitch;
-        output.y = p.y * ypitch;
-        output.z = p.z * zpitch;
-        output.value = p.value;
-        return output;
-    }
+    point transformVoxelToPhysical(const point& p) const;
 };
 
 #endif
