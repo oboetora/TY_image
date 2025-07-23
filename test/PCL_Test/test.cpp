@@ -1,6 +1,9 @@
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 #include "PointCloud/PointCloud.h" // PointCloud クラスのヘッダー
+#include "ClusterToPointCloud/ClusterToPointCloud.h"
+#include "Cluster/Cluster.h"
+
 
 TEST_CASE("PointCloud: Add and Get Size", "[pointcloud]") {
     // PointCloud オブジェクトを作成
@@ -71,4 +74,25 @@ TEST_CASE("PointCloud: Get Point", "[pointcloud]") {
     // 存在しない ID を取得
     p = cloud.getPoint(4);
     REQUIRE(p == nullptr);
+}
+
+
+TEST_CASE("ClusterToPointCloud: convertToPointCloudByCentroid transforms coordinates", "[ClusterToPointCloud]") {
+    // Arrange
+    ClusterToPointCloud converter(0.5f, 1.0f, 2.0f); // xpitch, ypitch, zpitch
+    std::vector<Cluster> clusters;
+    Cluster cluster;
+    voxel vox = { 1, 2, 3, 0.0f };
+    cluster.addVoxel(vox);
+    clusters.push_back(cluster);
+
+    // Act
+    PointCloud pointCloud = converter.convertToPointCloudByCentroid(clusters);
+
+    // Assert
+    REQUIRE(pointCloud.getSize() == 1);
+    point p = pointCloud.getPoints()[0];
+    REQUIRE(p.x == Approx(0.5f));
+    REQUIRE(p.y == Approx(1.0f));
+    REQUIRE(p.z == Approx(4.0f));
 }

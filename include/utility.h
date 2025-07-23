@@ -1,3 +1,6 @@
+#ifndef UTILITY_H
+#define UTILITY_H
+
 struct point {
     int id;
     float x;
@@ -12,3 +15,5 @@ struct voxel {
     int z;
     float value;
 };
+
+#endif //UTILITY_H

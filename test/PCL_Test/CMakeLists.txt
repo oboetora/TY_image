@@ -47,6 +47,7 @@ set(IMAGELIB_SOURCES
 # ClusterLib のソースファイル
 set(CLUSTERLIB_SOURCES
     ../../src/Cluster.cpp
+    ../../src/ClusterToPointCloud.cpp
 )
 
 set(TRACKLIB_SOURCES

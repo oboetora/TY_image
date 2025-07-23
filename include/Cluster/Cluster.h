@@ -17,12 +17,12 @@ public:
     ~Cluster() = default;
 
     void addVoxel(const voxel& v);
-    point getCOG();
+    point getCOG() const;
     int getSize() const;
-    int getHeight();
-    int getWidth();
-    int getDepth();
-    std::vector<point> getCOGProfile();
+    int getHeight() const;
+    int getWidth() const;
+    int getDepth() const;
+    std::vector<point> getCOGProfile() const;
 
     const std::vector<voxel>& getData() const;
     std::vector<voxel>& getData();

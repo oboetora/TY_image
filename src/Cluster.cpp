@@ -13,7 +13,7 @@ void Cluster::addVoxel(const voxel& v) {
     data.push_back(v);
 }
 
-point Cluster::getCOG() {
+point Cluster::getCOG() const {
     if (data.empty()) {
         return { -1, 0.0f, 0.0f, 0.0f, 0.0f };
     }
@@ -41,7 +41,7 @@ int Cluster::getSize() const {
     return data.size();
 }
 
-int Cluster::getHeight() {
+int Cluster::getHeight() const {
     if (data.empty()) return 0;
 
     int minY = data[0].y;
@@ -55,7 +55,7 @@ int Cluster::getHeight() {
     return maxY - minY + 1;
 }
 
-int Cluster::getWidth() {
+int Cluster::getWidth() const {
     if (data.empty()) return 0;
 
     int minX = data[0].x;
@@ -69,7 +69,7 @@ int Cluster::getWidth() {
     return maxX - minX + 1;
 }
 
-int Cluster::getDepth() {
+int Cluster::getDepth() const {
     if (data.empty()) return 0;
 
     int minZ = data[0].z;
@@ -83,7 +83,7 @@ int Cluster::getDepth() {
     return maxZ - minZ + 1;
 }
 
-std::vector<point> Cluster::getCOGProfile() {
+std::vector<point> Cluster::getCOGProfile() const {
     if (data.empty()) return {};
 
     std::map<int, std::vector<voxel>> zSlices;
