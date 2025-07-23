@@ -1,24 +1,12 @@
 #ifndef CLUSTER_H
 #define CLUSTER_H
 
-#include "Image/ImageND.h"
+#include "../Image/ImageND.h"
 #include <string>
 #include <vector>
+#include "utility.h"
 
-struct point {
-    int id;
-    float x;
-    float y;
-    float z;
-    float value;
-};
 
-struct voxel {
-    int x;
-    int y;
-    int z;
-    float value;
-};
 
 class Cluster {
 private:
@@ -44,4 +32,4 @@ bool SaveClusters(const std::vector<Cluster>& input, const std::string& filename
 std::vector<Cluster> LoadClusters(const std::string &filename);
 
 
-#endif  //CLUSTER_H
+#endif // CLUSTER_H
