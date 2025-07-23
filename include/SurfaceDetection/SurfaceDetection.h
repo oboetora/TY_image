@@ -13,7 +13,7 @@
 #define SurfaceDetection_ClusterDistribution 0
 
 //クラスター分布のZ射影を取得する
-std::vector< float> GetClusterCentroidZProfile(std::vector<Cluster> clusters){
+std::vector< float> GetClusterCentroidZProfile(const std::vector<Cluster>& clusters){
     std::vector< float> centroidz;
     for (int i = 0;i < clusters.size(); i++) {
         Cluster cluster = clusters[i];
@@ -55,18 +55,18 @@ std::vector<float> SmoothProfile(std::vector<float>& input) {
 
 
 //3次元クラスタリングの結果を使用した表面検出。Voxel to Micronを使いリアル座標系で出力される
-std::pair<float, float> SurfaceDetection(const ImageND input, float zpitch, int bins, int Clsutering_threshold, int ncluster_threshold, std::string outputfilename, std::string outputrootfile, int method = SurfaceDetection_ClusterDistribution) {
+std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, int depth, float zpitch, int bins, int Clsutering_threshold, int ncluster_threshold, std::string outputfilename, std::string outputrootfile, int method = SurfaceDetection_ClusterDistribution) {
     std::pair<float, float> surfaces;
     
     if(method == SurfaceDetection_ClusterDistribution){
         //ここでヒストグラムの最大値をリアル座標系に変換している
         float minz = 0;
-        float maxz = input.depth * zpitch;
+        float maxz = depth * zpitch;
 
         TH1F *ZProfilehistogram = new TH1F("ZProfilehistogram", "tmphist", bins, minz, maxz);
 
         //クラスター分布のZプロファイルを生成し、ヒストグラムに詰める
-        std::vector< float> centroidz = GetClusterCentroidZProfile(input, Clsutering_threshold);
+        std::vector< float> centroidz = GetClusterCentroidZProfile(clusters);
         for (int i = 0; i< centroidz.size(); i++) {
             float z = centroidz[i];
             ZProfilehistogram->Fill(z*zpitch);

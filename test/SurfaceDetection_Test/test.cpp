@@ -68,10 +68,12 @@ TEST_CASE("SurfaceDetection: Cluster Distribution Test - Detailed", "[surfacedet
     std::string outputfilename = "test_surface.png";
     std::string outputrootfile = "test_surface.root";
     int method = SurfaceDetection_ClusterDistribution;
+    
+    
+    std::vector<Cluster> clusters = Clustering(image, clusteringThreshold, 0);
 
     SECTION("Clustering Stage") {
         // クラスタリングを実行
-        std::vector<Cluster> clusters = Clustering(image, clusteringThreshold, 0);
 
         // クラスタの数を検証
         std::cout << "Number of clusters: " << clusters.size() << std::endl;
@@ -89,7 +91,7 @@ TEST_CASE("SurfaceDetection: Cluster Distribution Test - Detailed", "[surfacedet
 
     SECTION("Surface Detection Stage") {
         // 表面検出を実行
-        std::pair<float, float> surfaces = SurfaceDetection(image, zpitch, bins, clusteringThreshold, nclusterThreshold, outputfilename, outputrootfile, method);
+        std::pair<float, float> surfaces = SurfaceDetection(clusters, image.depth, zpitch, bins, clusteringThreshold, nclusterThreshold, outputfilename, outputrootfile, method);
 
         // 結果を検証
         std::cout << "Surface 1: " << surfaces.first << std::endl;
