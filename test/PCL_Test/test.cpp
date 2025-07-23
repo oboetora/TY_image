@@ -110,3 +110,43 @@ TEST_CASE("ClusterToPointCloud: convertToPointCloudByCentroid transforms coordin
     REQUIRE(p.y == Approx(0.45f));
     REQUIRE(p.z == Approx(3.0f));
 }
+
+
+TEST_CASE("ClusterToPointCloud: convertToPointCloudByZSliceCentroid transforms coordinates", "[ClusterToPointCloud]") {
+    // Arrange
+    ClusterToPointCloud converter(0.3f, 0.3f, 2.0f); // xpitch, ypitch, zpitch
+    std::vector<Cluster> clusters;
+    Cluster cluster;
+    voxel vox1 = { 1, 1, 1, 1.0f };
+    voxel vox2 = { 2, 1, 1, 1.0f };
+    voxel vox3 = { 1, 2, 1, 1.0f };
+    voxel vox4 = { 1, 1, 2, 1.0f };
+    voxel vox5 = { 2, 2, 1, 1.0f };
+    voxel vox6 = { 1, 2, 2, 1.0f };
+    voxel vox7 = { 2, 1, 2, 1.0f };
+    voxel vox8 = { 2, 2, 2, 1.0f };
+    cluster.addVoxel(vox1);
+    cluster.addVoxel(vox2);
+    cluster.addVoxel(vox3);
+    cluster.addVoxel(vox4);
+    cluster.addVoxel(vox5);
+    cluster.addVoxel(vox6);
+    cluster.addVoxel(vox7);
+    cluster.addVoxel(vox8);
+    clusters.push_back(cluster);
+
+    // Act
+    PointCloud pointCloud = converter.convertToPointCloudByZSliceCentroid(clusters);
+
+    // Assert
+    REQUIRE(pointCloud.getSize() == 2);
+    point p = pointCloud.getPoints()[0];
+    REQUIRE(p.x == Approx(0.45f));
+    REQUIRE(p.y == Approx(0.45f));
+    REQUIRE(p.z == Approx(2.0f));
+    point p2 = pointCloud.getPoints()[1];
+    REQUIRE(p2.x == Approx(0.45f));
+    REQUIRE(p2.y == Approx(0.45f));
+    REQUIRE(p2.z == Approx(4.0f));
+    
+}
