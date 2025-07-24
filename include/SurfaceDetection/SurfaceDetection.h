@@ -1,3 +1,6 @@
+#ifndef SURFACE_DETECTION_H
+#define SURFACE_DETECTION_H
+
 #include "../Cluster/Clustering.h"
 #include "../Cluster/Cluster.h"
 #include "../Image/ImageND.h"
@@ -126,3 +129,5 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
 
     return surfaces;
 }
+
+#endif // SURFACE_DETECTION_H

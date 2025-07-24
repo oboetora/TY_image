@@ -1,3 +1,6 @@
+#ifndef TRACKING_H
+#define TRACKING_H
+
 #include "Track/Track.h"
 #include "Cluster/Cluster.h"
 
@@ -111,3 +114,5 @@ Track linearFitFixedPoint(const std::vector<point>& points, const point& fixedPo
     output.createTrackFromPoints(p1, p2);
     return output;
 }
+
+#endif // TRACKING_H

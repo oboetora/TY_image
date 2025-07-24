@@ -1,6 +1,8 @@
-#include "Line3D/Track.h"
-#include "LineDetection/LineDetection.h"
-#include "Line3D/PointCloud.h"
+#ifndef LINE_DETECTION_H
+#define LINE_DETECTION_H
+
+#include "Track/Track.h"
+#include "PointCloud/PointCloud.h"
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -24,111 +26,88 @@ point normalize(const point& p) {
     return {0, p.x / magnitude, p.y / magnitude, p.z / magnitude, 0.0f};
 }
 
-// ある点が、指定された円柱の中にあるかどうかを判定する関数
 bool isPointInsideCylinder(const point& current_point, const point& origin, const point& direction, float cylinderRadius) {
-	float point_x = current_point.x - origin.x;
-	float point_y = current_point.y - origin.y;
-	float point_z = current_point.z - origin.z;
+    // directionは正規化されている前提
+    // 点P = current_point, 線分上の点A = origin, 方向ベクトルd = direction
+    float px = current_point.x - origin.x;
+    float py = current_point.y - origin.y;
+    float pz = current_point.z - origin.z;
 
-	float a2 = direction.x * direction.x;
-	float b2 = direction.y * direction.y;
-	float c2 = direction.z * direction.z;
+    // (P - A)ベクトル
+    float vx = px;
+    float vy = py;
+    float vz = pz;
 
-	float a = direction.x;
-	float b = direction.y;
-	float c = direction.z;
+    // (P - A)とdの外積
+    float cross_x = vy * direction.z - vz * direction.y;
+    float cross_y = vz * direction.x - vx * direction.z;
+    float cross_z = vx * direction.y - vy * direction.x;
 
-	float distance = sqrt(pow((a2 + c2) * point_y - a * b * point_x - b * c * point_z, 2) + pow((a2 + b2) * point_z - a * c * point_x - b * c * point_y, 2))
-		/ (a2 + b2 + c2);
+    // 外積の大きさ
+    float cross_norm = sqrt(cross_x * cross_x + cross_y * cross_y + cross_z * cross_z);
 
-	return distance <= cylinderRadius;
+    // directionは正規化済みなので割る必要なし
+    float distance = cross_norm;
+
+    return distance <= cylinderRadius;
 }
 
-std::vector<std::vector<point>> LineDetection::detect(const PointCloud& cloud, float cylinderRadius, float cylinderHeight, int minInliers, float voxelSize) {
-    std::vector<std::vector<point>> detectedLines;
 
-    // 除外された点のインデックスを管理するベクトル
+using LineCandidateCut = std::function<bool(const point&, const point&)>;
+
+std::vector<std::vector<point>> LineDetection(
+    const PointCloud& cloud,
+    float cylinderRadius,
+    float cylinderHeight,
+    int minInliers,
+    float voxelSize,
+    LineCandidateCut cutFunc = nullptr // デフォルトはカットなし
+) {
+    std::vector<std::vector<point>> detectedLines;
     std::vector<bool> excluded_indices(cloud.getSize(), false);
 
-    // ボクセル化された点群のインデックスを格納するベクトル
-    std::vector<std::vector<int>> voxelIndices;
-    voxelIndices.resize(cloud.getSize());
-
-    // ボクセル化された点群を作成 (ここでは単純な最近傍探索を使用)
-    std::vector<point> cloudFiltered;
+    std::vector<int> all_indices(cloud.getSize());
     for (size_t i = 0; i < cloud.getSize(); ++i) {
-        const point& p = cloud.getPoints()[i];
-        bool foundVoxel = false;
-        for (size_t j = 0; j < cloudFiltered.size(); ++j) {
-            const point& voxel = cloudFiltered[j];
-            if (std::abs(p.x - voxel.x) < voxelSize / 2 &&
-                std::abs(p.y - voxel.y) < voxelSize / 2 &&
-                std::abs(p.z - voxel.z) < voxelSize / 2) {
-                voxelIndices[j].push_back(i);
-                foundVoxel = true;
-                break;
-            }
-        }
-        if (!foundVoxel) {
-            cloudFiltered.push_back(p);
-            voxelIndices.resize(cloudFiltered.size());
-            voxelIndices[cloudFiltered.size() - 1].push_back(i);
-        }
+        all_indices[i] = static_cast<int>(i);
     }
 
-    for (int voxel_index = 0; voxel_index < (int)cloudFiltered.size(); ++voxel_index) {
-        std::vector<int>& point_indices_in_voxel = voxelIndices[voxel_index];
+    for (size_t i = 0; i < all_indices.size(); ++i) {
+        if (excluded_indices[all_indices[i]]) continue;
+        for (size_t j = i + 1; j < all_indices.size(); ++j) {
+            if (excluded_indices[all_indices[j]]) continue;
 
-        for (size_t i = 0; i < point_indices_in_voxel.size(); ++i) {
-            if (excluded_indices[point_indices_in_voxel[i]]) continue;
+            int index1 = all_indices[i];
+            int index2 = all_indices[j];
+            const point& point1 = cloud.getPoints()[index1];
+            const point& point2 = cloud.getPoints()[index2];
 
-            for (size_t j = i + 1; j < point_indices_in_voxel.size(); ++j) {
-                if (excluded_indices[point_indices_in_voxel[j]]) continue;
+            // --- カット条件をここで適用 ---
+            if (cutFunc && !cutFunc(point1, point2)) continue;
 
-                int index1 = point_indices_in_voxel[i];
-                int index2 = point_indices_in_voxel[j];
+            point origin = point1;
+            point direction = normalize(subtract(point2, point1));
+            std::vector<point> inlier_points;
+            std::vector<int> inlier_indices;
 
-                const point& point1 = cloud.getPoints()[index1];
-                const point& point2 = cloud.getPoints()[index2];
-                Track trk = Track(point1, point2);
-                if (calcDistance(point1, point2) > 25) continue;
-                if (calcDistance(point1, point2) < 1) continue;
-                float dx = point2.x - point1.x;
-                float dy = point2.y - point1.y;
-                float dz = point2.z - point1.z;
-                if(dz == 0){
-                    continue;
-		}
-                float tanX = dx / dz;
-                float tanY = dy / dz;
-                if ((tanX * tanX + tanY * tanY) > 0.04) continue;
-
-                point origin = point1;
-                point direction = normalize(subtract(point2, point1));
-
-                std::vector<point> inlier_points;
-                std::vector<int> inlier_indices;
-
-                for (size_t k = 0; k < cloud.getSize(); ++k) {
-                    if (excluded_indices[k]) continue;
-
-                    const point& current_point = cloud.getPoints()[k];
-                    if (isPointInsideCylinder(current_point, origin, direction, cylinderRadius)) {
-                        inlier_points.push_back(current_point);
-                        inlier_indices.push_back(k);
-                    }
+            for (size_t k = 0; k < cloud.getSize(); ++k) {
+                if (excluded_indices[k]) continue;
+                const point& current_point = cloud.getPoints()[k];
+                if (isPointInsideCylinder(current_point, origin, direction, cylinderRadius)) {
+                    inlier_points.push_back(current_point);
+                    inlier_indices.push_back(static_cast<int>(k));
                 }
+            }
 
-                if (inlier_points.size() >= minInliers) {
-                    detectedLines.push_back(inlier_points);
-
-                    for (int inlier_index : inlier_indices) {
-                        excluded_indices[inlier_index] = true;
-                    }
+            if (inlier_points.size() >= minInliers) {
+                detectedLines.push_back(inlier_points);
+                for (int inlier_index : inlier_indices) {
+                    excluded_indices[inlier_index] = true;
                 }
             }
         }
     }
-
     return detectedLines;
 }
+
+
+#endif // LINE_DETECTION_H
