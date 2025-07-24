@@ -1,0 +1,76 @@
+#ifndef MicroTrack_H
+#define MicroTrack_H
+
+#include "utility.h"
+#include "Cluster/Cluster.h"
+#include "PointCloud/PointCloud.h"
+#include "LineDetection/LineDetection.h"
+#include "Track/Track.h"
+#include "Track/Tracking.h"
+#include <vector>
+#include <cmath>
+#include <algorithm>
+#include <string>
+
+#define TopLayer 0
+#define BottomLayer 1
+
+class MicroTrack : public Track {
+public:
+    MicroTrack() = default;
+    MicroTrack(point p1, point p2) : Track(p1, p2) {}
+    ~MicroTrack() = default;
+    void setLayerID(int layer) { LayerID = layer; }
+    int getLayerID() const { return LayerID; }
+
+    // 必要なら点列を保持
+    std::vector<point> points;
+
+private:
+    int LayerID = TopLayer;
+};
+
+// MicroTrack保存用の非メンバ関数
+void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename);
+
+// 追加: MicroTrackのロード関数
+std::vector<MicroTrack> loadMicroTracks(const std::string& filename);
+
+class MicroTrackBuilder {
+private:
+    float cylinderRadius;
+    float cylinderHeight;
+    int minInliers;
+    float voxelSize;
+    int LayerID;
+    LineCandidateCut cutFunc;
+
+public:
+    MicroTrackBuilder(
+        float radius = 1.0f,
+        float height = 1.0f,
+        int minInliers = 5,
+        float voxelSize = 100.0f,
+        int layerID = TopLayer,
+        LineCandidateCut cut = nullptr
+    )
+        : cylinderRadius(radius),
+          cylinderHeight(height),
+          minInliers(minInliers),
+          voxelSize(voxelSize),
+          LayerID(layerID),
+          cutFunc(cut)
+    {}
+
+    void setLayerID(int layer) { LayerID = layer; }
+    int getLayerID() const { return LayerID; }
+    void setCutFunc(LineCandidateCut cut) { cutFunc = cut; }
+
+    std::vector<MicroTrack> build(const PointCloud& cloud) const;
+};
+
+#endif // MicroTrack_H
+
+#ifdef __ROOTCLING__
+#pragma link C++ class std::vector<float>+;
+#endif

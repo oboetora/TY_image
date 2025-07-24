@@ -8,7 +8,7 @@
 #include <numeric>
 #include <algorithm>
 
-Track linearFit(const std::vector<point>& points) {
+inline Track linearFit(const std::vector<point>& points) {
     Track output;
     if (points.size() < 2) {
         return output;
@@ -57,7 +57,7 @@ Track linearFit(const std::vector<point>& points) {
     return output;
 }
 
-Track linearFitFixedPoint(const std::vector<point>& points, const point& fixedPoint) {
+inline Track linearFitFixedPoint(const std::vector<point>& points, const point& fixedPoint) {
     Track output;
     if (points.empty()) {
         return output;

@@ -6,19 +6,23 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <functional> // ← これを追加
+
+using LineCandidateCut = std::function<bool(const point&, const point&)>;
+
 
 // 2点間の距離を計算する関数
-float calcDistance(const point& p1, const point& p2) {
+inline float calcDistance(const point& p1, const point& p2) {
     return sqrt(pow(p1.x - p2.x, 2) + pow(p1.y - p2.y, 2) + pow(p1.z - p2.z, 2));
 }
 
 // 2つのベクトルを引き算する関数
-point subtract(const point& p1, const point& p2) {
+inline point subtract(const point& p1, const point& p2) {
     return { 0, p1.x - p2.x, p1.y - p2.y, p1.z - p2.z, 0.0f };
 }
 
 // ベクトルを正規化する関数
-point normalize(const point& p) {
+inline point normalize(const point& p) {
     float magnitude = sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
     if (magnitude == 0.0f) {
         return {0, 0.0f, 0.0f, 0.0f, 0.0f}; // 長さが 0 の場合は零ベクトルを返す
@@ -26,7 +30,7 @@ point normalize(const point& p) {
     return {0, p.x / magnitude, p.y / magnitude, p.z / magnitude, 0.0f};
 }
 
-bool isPointInsideCylinder(const point& current_point, const point& origin, const point& direction, float cylinderRadius) {
+inline bool isPointInsideCylinder(const point& current_point, const point& origin, const point& direction, float cylinderRadius) {
     // directionは正規化されている前提
     // 点P = current_point, 線分上の点A = origin, 方向ベクトルd = direction
     float px = current_point.x - origin.x;
@@ -53,9 +57,8 @@ bool isPointInsideCylinder(const point& current_point, const point& origin, cons
 }
 
 
-using LineCandidateCut = std::function<bool(const point&, const point&)>;
 
-std::vector<std::vector<point>> LineDetection(
+inline std::vector<std::vector<point>> LineDetection(
     const PointCloud& cloud,
     float cylinderRadius,
     float cylinderHeight,
