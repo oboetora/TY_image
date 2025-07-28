@@ -7,6 +7,13 @@ Track::Track(point p1, point p2) : point1(p1), point2(p2) {
     calculateAngles();
 }
 
+Track::Track(point p1, float tx, float ty) : point1(p1), point2({0, 0.0f, 0.0f, 0.0f, 0.0f}), tx(tx), ty(ty) {
+    point2.z = p1.z + 100.0;
+    point2.x = p1.x + tx * 100.0; // 仮の値
+    point2.y = p1.y + ty * 100.0; // 仮
+    point2.value = 0.0f; // value はここでは意味を持たない    
+}
+
 void Track::createTrackFromPoints(point p1, point p2) {
     point1 = p1;
     point2 = p2;

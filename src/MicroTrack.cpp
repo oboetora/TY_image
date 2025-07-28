@@ -141,7 +141,7 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     Long64_t nentries = tree->GetEntries();
     for (Long64_t i = 0; i < nentries; ++i) {
         tree->GetEntry(i);
-        MicroTrack track;
+        MicroTrack track({0,x,y,0,0}, ax, ay);
         // 点列の復元
         points_x.resize(ph1);
         points_y.resize(ph1);
@@ -157,6 +157,7 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     file->Close();
     return tracks;
 }
+
 std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
     std::vector<std::vector<point>> lines = LineDetection(
         cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc

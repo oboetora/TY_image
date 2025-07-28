@@ -19,9 +19,11 @@ class MicroTrack : public Track {
 public:
     MicroTrack() = default;
     MicroTrack(point p1, point p2) : Track(p1, p2) {}
+    MicroTrack(point p1, float ax, float ay) : Track(p1, ax, ay) {}
     ~MicroTrack() = default;
     void setLayerID(int layer) { LayerID = layer; }
     int getLayerID() const { return LayerID; }
+    std::vector<point> getPoints() const { return points; }
 
     // 必要なら点列を保持
     std::vector<point> points;

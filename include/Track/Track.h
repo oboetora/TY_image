@@ -15,6 +15,9 @@ class Track {
 public:
     Track();
     Track(point p1, point p2);
+    Track(const Track&) = default;
+    Track& operator=(const Track&) = default;
+    Track(point p1, float tx, float ty);
     ~Track() = default;
 
     // 2点を結ぶ直線を作成する
