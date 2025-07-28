@@ -3,6 +3,9 @@
 
 #include "Image/ImageND.h"
 #include "Cluster/Cluster.h"
+
+#include <stack>
+#include <tuple>
 #include <vector>
 #include <algorithm>
 
@@ -12,7 +15,7 @@
 // 深さ優先探索 (DFS) を反復処理で行う関数
 void dfsIterative3D(int startX, int startY, int startZ, const ImageND& inputImage,
     std::vector<voxel>& currentCluster,
-    std::vector<std::vector<std::vector<bool>>>& visited, int threshold) {
+    std::vector<std::vector<std::vector<bool>>>& visited, float threshold) {
 
     int width = inputImage.width;
     int height = inputImage.height;
@@ -50,14 +53,13 @@ void dfsIterative3D(int startX, int startY, int startZ, const ImageND& inputImag
 
 
 
-std::vector<Cluster> Clustering(const ImageND& inputImage, int threshold, int method = CLST_DFS) {
+std::vector<Cluster> Clustering(const ImageND& inputImage, float threshold, int method = CLST_DFS) {
 
     std::vector<Cluster> clusters;
     // 画像サイズを取得
     int width = inputImage.width;
     int height = inputImage.height;
     int depth = inputImage.depth;
-
     if(method == CLST_DFS){
         // 訪問済みフラグを初期化
         std::vector<std::vector<std::vector<bool>>> visited(

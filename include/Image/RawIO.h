@@ -40,7 +40,6 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
     }
 
     const size_t pixelCount = static_cast<size_t>(image.width) * image.height * image.depth; // 3次元対応
-    std::cout << "pixelCount: " << pixelCount << std::endl;
 
     if (bitDepth == 8) {
         std::vector<uint8_t> buffer(pixelCount);
