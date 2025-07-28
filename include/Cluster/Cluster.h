@@ -26,6 +26,8 @@ public:
 
     const std::vector<voxel>& getData() const;
     std::vector<voxel>& getData();
+
+    void translate(int dx, int dy, int dz);
 };
 
 bool SaveClusters(const std::vector<Cluster>& input, const std::string& filename);

@@ -121,6 +121,16 @@ std::vector<voxel>& Cluster::getData() {
     return data;
 }
 
+void Cluster::translate(int dx, int dy, int dz) {
+    for (auto& v : data) {
+        v.x += dx;
+        v.y += dy;
+        v.z += dz;
+    }
+}
+
+
+
 
 bool SaveClusters(const std::vector<Cluster>& input, const std::string& filename) {
     std::ofstream file(filename, std::ios::binary);

@@ -58,7 +58,7 @@ std::vector<float> SmoothProfile(std::vector<float>& input) {
 
 
 //3次元クラスタリングの結果を使用した表面検出。Voxel to Micronを使いリアル座標系で出力される
-std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, int depth, float zpitch, int bins, int Clsutering_threshold, int ncluster_threshold, std::string outputfilename, std::string outputrootfile, int method = SurfaceDetection_ClusterDistribution) {
+std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, int depth, float zpitch, int bins, int ncluster_threshold, std::string outputfilename, std::string outputrootfile, int method = SurfaceDetection_ClusterDistribution) {
     std::pair<float, float> surfaces;
     
     if(method == SurfaceDetection_ClusterDistribution){

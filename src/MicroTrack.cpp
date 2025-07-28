@@ -58,8 +58,6 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
     tree->Branch("points_z", &points_z);
 
     for (const auto& track : tracks) {
-        // デバッグ出力: track.pointsのサイズ
-        std::cout << "[DEBUG] track.points.size() = " << track.points.size() << std::endl;
 
         // x1, x2, y1, y2, ax1, ax2, ay1, ay2 には何も書き込まない（初期値のまま）
 
@@ -83,7 +81,6 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
         points_z.clear();
 
         // デバッグ出力: クリア直後のpoints_x.size()
-        std::cout << "[DEBUG] points_x.size() after clear = " << points_x.size() << std::endl;
 
         for (const auto& pt : track.points) {
             points_x.push_back(pt.x);
@@ -91,8 +88,6 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
             points_z.push_back(pt.z);
         }
 
-        // デバッグ出力: push_back後のpoints_x.size()
-        std::cout << "[DEBUG] points_x.size() after push = " << points_x.size() << std::endl;
 
         tree->Fill();
     }

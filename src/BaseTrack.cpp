@@ -20,11 +20,8 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
 ) const {
     std::vector<BaseTrack> baseTracks;
 
-    if (topborder <= bottomborder) {
-        std::cerr << "Error: Top border must be greater than bottom border." << std::endl;
-        return baseTracks;
-    }
-    double baseThickness = topborder - bottomborder;
+    
+    double baseThickness = bottomborder - topborder;
 
     // Yoshimotoアルゴリズムに基づくペアリング
     for (const auto& topMT : topTrack) {
@@ -67,7 +64,7 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
 
             bool passed =
                 (std::abs(dcr_top) <= th_dcr && std::abs(dcl_top) <= th_dcl &&
-                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl) ||
+                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl) &&
                 (std::abs(dcr_bottom) <= th_dcr && std::abs(dcl_bottom) <= th_dcl &&
                  std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl);
 
@@ -202,7 +199,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
 
         // mt.firstの情報を書き込む
         rawid1 = 0;
-        ph1 = baseTrack.getTopMicroTrack().getPoints().size();
+        ph1 = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();
         ax1 = baseTrack.getTopMicroTrack().getTx();
         ay1 = baseTrack.getTopMicroTrack().getTy();
         x1 = baseTrack.getPoint1().x;
@@ -211,7 +208,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
 		isg = 0; //ダミー
         // mt.secondの情報を書き込む
         rawid2 = 0;
-        ph2 = baseTrack.getBottomMicroTrack().getPoints().size();
+        ph2 = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();
         ax2 = baseTrack.getBottomMicroTrack().getTx();
         ay2 = baseTrack.getBottomMicroTrack().getTy();
         x2 = baseTrack.getPoint2().x;
