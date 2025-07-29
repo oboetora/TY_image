@@ -143,3 +143,38 @@ void ImageND::clear() {
 size_t ImageND::size() const {
     return static_cast<size_t>(width) * height * depth;
 }
+
+// 複数枚画像の平均化
+ImageND ImageND::getAverageImage(const std::vector<ImageND>& images) {
+    if (images.empty()) {
+        std::cerr << "No images provided for averaging." << std::endl;
+        return ImageND(0, 0, 0); // 空の画像を返す
+    }
+
+    const int width = images[0].width;
+    const int height = images[0].height;
+    const int depth = images[0].depth;
+    const size_t size = images[0].size();
+
+    //結果出力用
+    ImageND averageImage(width, height, depth);
+
+    //画像のピクセル値をaverageImageに加算
+    for (const auto& img : images) {
+        if (img.width != width || img.height != height || img.depth != depth) {
+            std::cerr << "Image dimensions do not match." << std::endl;
+            return ImageND(0, 0, 0); // 空の画像を返す
+        }
+        for (size_t i = 0; i < size; ++i) {
+            averageImage.data[i] += img.data[i];
+        }
+    }
+
+    //平均化
+    float invCount = 1.0f / static_cast<float>(images.size());//逆数をかける
+    for(size_t i=0;i < size; ++i){
+        averageImage.data[i] *= invCount;
+    }
+
+    return averageImage;
+}

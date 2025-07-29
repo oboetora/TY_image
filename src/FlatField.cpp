@@ -1,0 +1,138 @@
+#include "FlatField/FlatField.h"
+#include "Image/ImageND.h"
+#include "Image/RawIO.h"
+#include <iostream>
+#include <cmath>
+#include <string>
+#include <limits>
+#include <numeric>
+
+bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, int npoints, int nfiles_per_point, int bit_depth, bool is_little_endian){
+
+    const int size = width * height;
+    std::vector<double> point_average_brightness(npoints);// 各明るさの段階の画像全体の平均輝度
+    point_average_brightness.reserve(npoints);
+
+    std::vector<ImageND> point_average_images;// 各明るさの段階でノイズ除去後の平均画像
+    point_average_images.reserve(npoints);
+
+    //明るさの段階npoints段階ループ
+    for(int i=0;i<npoints;++i){
+        std::string dirname = fi_dir + "/point_" + std::to_string(i+1);
+        std::vector<ImageND> point_images;
+        point_images.reserve(nfiles_per_point);
+
+        for(int j=1;j<=nfiles_per_point;++j){
+            std::string filename = dirname + "/frame_" + std::to_string(j) + ".raw";
+            ImageND image(width, height, 1);//2D画像として読み込み
+            if(!loadImageAuto(filename, image, bit_depth, is_little_endian)){
+                point_images.push_back(std::move(image));
+            }
+            else{
+                std::cerr << "Failed to load image: " << filename << std::endl;
+                return false;
+            }
+        }
+
+        if(point_images.empty()){
+            std::cerr << "No images loaded for point " << i+1 << std::endl;
+            return false;
+        }
+
+        // 各ポイントの平均画像を計算
+        ImageND average_image = ImageND::getAverageImage(point_images);
+        point_average_brightness.push_back(average_image.getAverage());
+        point_average_images.push_back(std::move(average_image));
+    }
+
+    //最小二乗法でゲイン、オフセットの計算
+    ImageND gain_image(width, height, 1);
+    ImageND offset_image(width, height, 1);
+
+    for(int i=0;i<size;++i){
+        double sum_x = 0.0, sum_y = 0.0, sum_xy = 0.0, sum_xx = 0.0;
+
+        for(int j=0;j<npoints;++j){
+            double x = point_average_brightness[j];
+            double y = point_average_images[j].data[i];
+
+            sum_x += x;
+            sum_y += y;
+            sum_xy += x * y;
+            sum_xx += x * x;
+        }
+
+        double d = static_cast<double>(npoints) * sum_xx - sum_x * sum_x;
+        //ゼロ除算を避ける
+        if(std::abs(d)< 1e-9){
+            gain_image.data[i] = 1.0;
+            offset_image.data[i] = 0.0;
+            continue;
+        }
+
+        double gain = (static_cast<double>(npoints) * sum_xy - sum_x * sum_y) / d;
+        double offset = (sum_y*sum_xx - sum_x * sum_xy) / d;
+
+        gain_image.data[i] = gain;
+        offset_image.data[i] = offset;
+    }
+
+    // ゲインとオフセットの画像を保存
+    if(!saveImageAuto(fi_dir + "/gain.raw", gain_image, bit_depth, is_little_endian)){
+        std::cerr << "Failed to save gain image." << std::endl;
+        return false;
+    }
+
+    if(!saveImageAuto(fi_dir + "/offset.raw", offset_image, bit_depth, is_little_endian)){
+        std::cerr << "Failed to save offset image." << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+bool apply_linear_ffc(ImageND& input_image, const std::string& gain_file, const std::string& offset_file) {
+    // ゲインとオフセットの画像を読み込み
+    ImageND gain_image(input_image.width, input_image.height,1);
+    ImageND offset_image(input_image.width, input_image.height,1);
+
+    if (!loadImageAuto(gain_file, gain_image, 32, true)) {
+        std::cerr << "Failed to load gain image: " << gain_file << std::endl;
+        return false;
+    }
+
+    if (!loadImageAuto(offset_file, offset_image, 32, true)) {
+        std::cerr << "Failed to load offset image: " << offset_file << std::endl;
+        return false;
+    }
+
+    if(input_image.size() != gain_image.size() || input_image.size() != offset_image.size()) {
+        std::cerr << "Input image size does not match gain or offset image size." << std::endl;
+        return false;
+    }
+
+    const float average_offset = offset_image.getAverage();
+    const size_t pixel_count = input_image.size();
+
+    for(size_t i = 0; i < pixel_count; ++i) {
+        // ゲインとオフセットを適用
+        float gain = gain_image.data[i];
+
+        // ゲインがゼロの場合はスキップ
+        if (std::abs(gain) < 1e-6) {
+            input_image.data[i] = 0.0f;
+            continue;
+        }
+
+        //補正
+        float corrected_value = (input_image.data[i] - offset_image.data[i]) / gain;
+        corrected_value += average_offset; // 平均オフセットを加える
+        input_image.data[i] = corrected_value;
+
+        // 元のコードでは整数にクリップしていたが、ImageNDはfloatなので不要
+        // 必要なら 0.0f-1.0f の範囲にクリップする
+        // input_image.data[i] = std::clamp(corrected_value, 0.0f, 1.0f);
+    }
+
+    return true;
+}
