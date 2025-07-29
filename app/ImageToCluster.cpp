@@ -1,3 +1,6 @@
+#include "cxxopts.hpp"
+#include "utility.h"
+
 #include "Image/ImageND.h"
 #include "Image/RawIO.h"
 #include "Image/Crop.h"
@@ -21,32 +24,61 @@
 #include <string>
 
 
-std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\" + std::to_string(0) + "\\";
-std::string outputDir = inputDir + "\\NewLib\\";
-std::string inputFilename = inputDir + "\\Basic_Preparation_ZSC\\BGDIFF\\";
 
-int main(void){
-    int width = 640;
-    int height = 512;
-    int depth = 572;
-    float threshold = 7.0f / 255.0f;
+int main(int argc, char* argv[]) {
+    cxxopts::Options options("ClusterExtractor", "3D image clustering and extraction tool");
+
+    options.add_options()
+        ("i,input", "Input directory", cxxopts::value<std::string>())
+        ("o,output", "Output directory", cxxopts::value<std::string>())
+        ("width", "Image width", cxxopts::value<int>()->default_value("640"))
+        ("height", "Image height", cxxopts::value<int>()->default_value("512"))
+        ("depth", "Image depth", cxxopts::value<int>()->default_value("572"))
+        ("xpitch", "X pitch (um)", cxxopts::value<float>()->default_value("0.27"))
+        ("ypitch", "Y pitch (um)", cxxopts::value<float>()->default_value("0.27"))
+        ("zpitch", "Z pitch (um)", cxxopts::value<float>()->default_value("0.72"))
+        ("h,help", "Print help");
+
+    auto result = options.parse(argc, argv);
+
+    if (result.count("help") || !result.count("input") || !result.count("output")) {
+        std::cout << options.help() << std::endl;
+        return 0;
+    }
+
+    // 引数取得
+    std::string inputDir = result["input"].as<std::string>();
+    std::string outputDir = result["output"].as<std::string>();
+    int width = result["width"].as<int>();
+    int height = result["height"].as<int>();
+    int depth = result["depth"].as<int>();
+    float xpitch = result["xpitch"].as<float>();
+    float ypitch = result["ypitch"].as<float>();
+    float zpitch = result["zpitch"].as<float>();
+
+    if (!makeDirectory(outputDir)) {
+        std::cerr << "[ERROR] Cannot proceed without output directory." << std::endl;
+        return 1;
+    }
     
-    float xpitch = 0.27f;
-    float ypitch = 0.27f;
-    float zpitch = 0.72f;
+    // 残りの処理
+    std::string inputFilename = inputDir + "/Basic_Preparation_ZSC/BGDIFF/";
+
+    float threshold = 7.0f / 255.0f;
 
     ImageND input(width, height, depth);
     loadImageAuto(inputFilename, input, 8, true);
 
-    ImageND topImage = crop(input, 0, 0, 0, width, height, depth/2);
-    ImageND bottomImage = crop(input, 0, 0, depth/2, width, height, depth/2);
+    ImageND topImage = crop(input, 0, 0, 0, width, height, depth / 2);
+    ImageND bottomImage = crop(input, 0, 0, depth / 2, width, height, depth / 2);
 
+    std::vector<Cluster> topclusters = Clustering(topImage, threshold, CLST_DFS);
+    std::vector<Cluster> bottomclusters = Clustering(bottomImage, threshold, CLST_DFS);
 
-    std::vector< Cluster> topclusters = Clustering(topImage, threshold, CLST_DFS);
-    std::vector< Cluster> bottomclusters = Clustering(bottomImage, threshold, CLST_DFS);
     std::cout << "Clusters found: " << topclusters.size() << ", " << bottomclusters.size() << std::endl;
 
-    SaveClusters(topclusters, outputDir + "top_clusters.clst");
-    SaveClusters(bottomclusters, outputDir + "bottom_clusters.clst");
+    SaveClusters(topclusters, outputDir + "/top_clusters.clst");
+    SaveClusters(bottomclusters, outputDir + "/bottom_clusters.clst");
 
+    return 0;
 }
