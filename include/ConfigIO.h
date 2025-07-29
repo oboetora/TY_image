@@ -26,6 +26,6 @@ inline std::unordered_map<std::string, std::string> loadConfig(const std::string
 inline void saveConfig(const std::string& filename, const std::unordered_map<std::string, std::string>& config) {
     std::ofstream file(filename);
     for (const auto& [key, value] : config) {
-        file << key << "=" << value << "\n";
+        file << key << " = " << value << "\n";
     }
 }

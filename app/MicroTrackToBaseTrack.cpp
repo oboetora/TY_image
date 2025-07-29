@@ -1,0 +1,145 @@
+#include "Image/ImageND.h"
+#include "Image/RawIO.h"
+#include "Image/Crop.h"
+
+#include "Cluster/Cluster.h"
+#include "Cluster/Clustering.h"
+
+#include "SurfaceDetection/SurfaceDetection.h"
+#include "ClusterToPointCloud/ClusterToPointCloud.h"    
+
+#include "PointCloud/PointCloud.h"
+
+#include "Track/Track.h"
+#include "Track/Tracking.h"
+#include "Track/MicroTrack.h"
+#include "Track/BaseTrack.h"
+
+#include <iostream>
+#include <vector>
+#include <fstream>
+#include <string>
+#include <cxxopts.hpp>
+#include "utility.h"
+#include "ConfigIO.h"
+
+inline std::unordered_map<std::string, float> loadSurfaceData(const std::string& filename) {
+    std::unordered_map<std::string, float> surfaceData;
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "[ERROR] Failed to open surface file: " << filename << std::endl;
+        return surfaceData;
+    }
+
+    std::string line;
+    while (std::getline(file, line)) {
+        // コメント行スキップ
+        if (line.empty() || line[0] == '#') continue;
+
+        std::istringstream iss(line);
+        std::string key;
+        float value;
+        if (std::getline(iss, key, ':') && iss >> value) {
+            // 前後の空白除去
+            key.erase(0, key.find_first_not_of(" \t"));
+            key.erase(key.find_last_not_of(" \t") + 1);
+            surfaceData[key] = value;
+        }
+    }
+
+    return surfaceData;
+}
+
+
+int main(int argc, char* argv[]) {
+    // 初期設定
+    std::unordered_map<std::string, std::string> config;
+    std::string defaultConfigFile = "config.txt";
+
+    // cxxopts
+    cxxopts::Options options("ClusterToTrack", "Convert clusters to tracks with configuration");
+
+    options.add_options()
+        ("i,input", "Input directory", cxxopts::value<std::string>())
+        ("o,output", "Output directory", cxxopts::value<std::string>())
+        ("c,config", "Config file", cxxopts::value<std::string>()->default_value(defaultConfigFile))
+        ("save-config", "Save configuration to file")
+        ("h,help", "Show help");
+
+    auto result = options.parse(argc, argv);
+
+    if (result.count("help")) {
+        std::cout << options.help() << std::endl;
+        return 0;
+    }
+
+    // 設定ファイルの読み込み
+    std::string configFile = result["config"].as<std::string>();
+    config = loadConfig(configFile);
+
+    auto getOr = [&](const std::string& key, const std::string& def) -> std::string {
+        return config.count(key) ? config[key] : def;
+    };
+
+    // 初期化
+    std::string inputDir = getOr("input", "");
+    std::string outputDir = getOr("output", inputDir + "/NewLib");
+
+    // コマンドライン引数で上書き
+    if (result.count("input")) inputDir = result["input"].as<std::string>();
+    if (result.count("output")) outputDir = result["output"].as<std::string>();
+
+    if (!makeDirectory(outputDir)) {
+        std::cerr << "[ERROR] Failed to create output directory." << std::endl;
+        return 1;
+    }
+
+    if (result.count("save-config")) {
+        std::unordered_map<std::string, std::string> toSave = {
+            {"input", inputDir},
+            {"output", outputDir},
+        };
+        saveConfig(configFile, toSave);
+        std::cout << "[INFO] Configuration saved to " << configFile << std::endl;
+    }
+
+    std::cout << "[INFO] Input Dir  : " << inputDir << std::endl;
+    std::cout << "[INFO] Output Dir : " << outputDir << std::endl;
+
+    std::vector<MicroTrack> loadedTopTracks = loadMicroTracks(inputDir + "\\topMT.root");
+    std::vector<MicroTrack> loadedBottomTracks = loadMicroTracks(inputDir + "\\bottomMT.root");
+    std::cout << "Loaded top tracks size: " << loadedTopTracks.size() << std::endl;
+    std::cout << "Loaded bottom tracks size: " << loadedBottomTracks.size() << std::endl;
+
+    std::string surfaceFile = outputDir + "\\surfaces.txt";
+    auto surfaces = loadSurfaceData(surfaceFile);
+
+    float topMin = surfaces["TopSurfaceMin"];
+    float topMax = surfaces["TopSurfaceMax"];
+    float bottomMin = surfaces["BottomSurfaceMin"];
+    float bottomMax = surfaces["BottomSurfaceMax"];
+    float topThickness = surfaces["TopLayerThickness"];
+    float bottomThickness = surfaces["BottomLayerThickness"];
+
+    std::cout << "[INFO] Read from file:\n";
+    std::cout << "  Top surface: " << topMin << " - " << topMax << " (" << topThickness << " um)\n";
+    std::cout << "  Bottom surface: " << bottomMin << " - " << bottomMax << " (" << bottomThickness << " um)\n";
+
+
+    //ベーストラックを構築
+    std::vector<BaseTrack> baseTracks;
+
+    float topBorder = topMax;
+    float bottomBorder = bottomMin;
+
+    YoshimotoParams params;
+    BaseTrackBuilder builder(5, params, 0.0f);
+    baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder);
+    std::cout << "Base tracks size: " << baseTracks.size() << std::endl;
+
+    // ベーストラックを保存
+    std::string baseTrackFilename = outputDir + "\\baseTracks.root";
+    saveBaseTracksToNtuple(baseTracks, baseTrackFilename);
+    std::cout << "Base tracks saved to: " << baseTrackFilename << std::endl;
+
+}

@@ -121,7 +121,7 @@ inline bool loadImageFromRaw(const std::string& filename, ImageND& image, int bi
 
 // iomanip使わずに連番ファイル名を作成
 inline std::string makeFrameFilenameNoManip(const std::string& baseFilename, int frameIndex) {
-    return baseFilename + "frame_" + std::to_string(frameIndex) + ".raw";
+    return baseFilename + "\\frame_" + std::to_string(frameIndex) + ".raw";
 }
 
 inline bool loadImageStackFromRaw(const std::string& baseFilename, ImageND& image, int bitDepth, bool littleEndian) {

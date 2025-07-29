@@ -78,6 +78,7 @@ add_library(BaseTrackLib STATIC ${BASETRACK_SOURCES})
 add_executable(Tracking_MT Tracking_MT.cpp)
 add_executable(ClusterToMicroTrack ClusterToMicroTrack.cpp)
 add_executable(ImageToCluster ImageToCluster.cpp)
+add_executable(MicroTrackToBaseTrack MicroTrackToBaseTrack.cpp)
 # テスト実行ファイルにライブラリをリンク
 target_link_libraries(Tracking_MT
     PRIVATE
@@ -102,6 +103,17 @@ target_link_libraries(ClusterToMicroTrack
 )
 
 target_link_libraries(ImageToCluster
+    PRIVATE
+    ImageLib
+    ClusterLib
+    TrackLib
+    PCLLib
+    MicroTrackLib
+    BaseTrackLib
+    ${ROOT_LIBS}
+)
+
+target_link_libraries(MicroTrackToBaseTrack
     PRIVATE
     ImageLib
     ClusterLib
