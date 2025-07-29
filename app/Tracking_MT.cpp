@@ -78,7 +78,7 @@ int main(void){
 
     // クラスタをポイントクラウドに変換
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch);
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 3, 3, 5);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 

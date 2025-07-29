@@ -7,6 +7,7 @@
 #include <cmath>
 #include <algorithm>
 #include <functional> // ← これを追加
+#include <unordered_map>
 
 using LineCandidateCut = std::function<bool(const point&, const point&)>;
 
@@ -111,6 +112,123 @@ inline std::vector<std::vector<point>> LineDetection(
     }
     return detectedLines;
 }
+
+inline std::unordered_map<std::string, std::vector<int>> createGrid(const PointCloud& cloud, float gridSize) {
+    std::unordered_map<std::string, std::vector<int>> grid;
+
+    for (size_t i = 0; i < cloud.getSize(); ++i) {
+        const point& p = cloud.getPoints()[i];
+
+        // グリッド座標を計算
+        int x = static_cast<int>(std::floor(p.x / gridSize));
+        int y = static_cast<int>(std::floor(p.y / gridSize));
+        int z = static_cast<int>(std::floor(p.z / gridSize));
+
+        // キーを生成
+        std::string key = std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z);
+
+        // グリッドに点の ID を追加
+        grid[key].push_back(static_cast<int>(i));
+    }
+
+    return grid;
+}
+
+inline std::vector<point> getInliersWithGrid(const Track& line, const PointCloud& cloud, float cylinderRadius, const std::unordered_map<std::string, std::vector<int>>& grid, float gridSize) {
+    std::vector<point> inliers;
+
+    // 直線に近いグリッドセルを特定
+    int x0 = static_cast<int>(std::floor(line.getPoint1().x / gridSize));
+    int y0 = static_cast<int>(std::floor(line.getPoint1().y / gridSize));
+    int z0 = static_cast<int>(std::floor(line.getPoint1().z / gridSize));
+    int x1 = static_cast<int>(std::floor(line.getPoint2().x / gridSize));
+    int y1 = static_cast<int>(std::floor(line.getPoint2().y / gridSize));
+    int z1 = static_cast<int>(std::floor(line.getPoint2().z / gridSize));
+
+    // 近傍のグリッドセルを探索 (簡単な例として、中心のセルのみを探索)
+    for (int x = std::min(x0, x1) - 1; x <= std::max(x0, x1) + 1; ++x) {
+        for (int y = std::min(y0, y1) - 1; y <= std::max(y0, y1) + 1; ++y) {
+            for (int z = std::min(z0, z1) - 1; z <= std::max(z0, z1) + 1; ++z) {
+                std::string key = std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z);
+
+                // グリッドセルが存在する場合
+                if (grid.count(key) > 0) {
+                    // グリッドセルに含まれる点の ID を取得
+                    const std::vector<int>& pointIds = grid.at(key);
+
+                    // 各点について、円柱内にあるかどうかを判定
+                    for (int pointId : pointIds) {
+                        const point& current_point = cloud.getPoints()[pointId];
+                        if (isPointInsideCylinder(current_point, line.getPoint1(), normalize(subtract(line.getPoint2(), line.getPoint1())), cylinderRadius)) {
+                            inliers.push_back(current_point);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return inliers;
+}
+
+
+inline std::vector<std::vector<point>> LineDetection_hash(
+    const PointCloud& cloud,
+    float cylinderRadius,
+    float cylinderHeight,
+    int minInliers,
+    float voxelSize,
+    LineCandidateCut cutFunc = nullptr // デフォルトはカットなし
+) {
+    std::vector<std::vector<point>> detectedLines;
+    std::vector<bool> excluded_indices(cloud.getSize(), false);
+
+    std::vector<int> all_indices(cloud.getSize());
+    for (size_t i = 0; i < cloud.getSize(); ++i) {
+        all_indices[i] = static_cast<int>(i);
+    }
+
+    //  力の限り並列化
+#pragma omp parallel for schedule(dynamic)
+    for (size_t i = 0; i < all_indices.size(); ++i) {
+        if (excluded_indices[all_indices[i]]) continue;
+        for (size_t j = i + 1; j < all_indices.size(); ++j) {
+            if (excluded_indices[all_indices[j]]) continue;
+
+            int index1 = all_indices[i];
+            int index2 = all_indices[j];
+            const point& point1 = cloud.getPoints()[index1];
+            const point& point2 = cloud.getPoints()[index2];
+
+            point origin = point1;
+            point direction = normalize(subtract(point2, point1));
+
+            std::vector<point> inlier_points;
+            std::vector<int> inlier_indices;
+
+            for (size_t k = 0; k < cloud.getSize(); ++k) {
+                if (excluded_indices[k]) continue;
+                const point& current_point = cloud.getPoints()[k];
+                if (isPointInsideCylinder(current_point, origin, direction, cylinderRadius)) {
+                    inlier_points.push_back(current_point);
+                    inlier_indices.push_back(static_cast<int>(k));
+                }
+            }
+
+            if (inlier_points.size() >= minInliers) {
+#pragma omp critical
+                {
+                    detectedLines.push_back(inlier_points);
+                    for (int inlier_index : inlier_indices) {
+                        excluded_indices[inlier_index] = true;
+                    }
+                }
+            }
+        }
+    }
+    return detectedLines;
+}
+
 
 
 #endif // LINE_DETECTION_H

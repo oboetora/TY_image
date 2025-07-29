@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
     float bottomBorder = bottomMin;
 
     YoshimotoParams params;
-    BaseTrackBuilder builder(5, params, 0.0f);
+    BaseTrackBuilder builder(50, params, 0.0f);
     baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder);
     std::cout << "Base tracks size: " << baseTracks.size() << std::endl;
 

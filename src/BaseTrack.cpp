@@ -63,10 +63,11 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
             double dcl_bottom = (crosspointBottom_bottom.x - crosspointTop_bottom.x) * sinr + (crosspointBottom_bottom.y - crosspointTop_bottom.y) * cosr;
 
             bool passed =
-                (std::abs(dcr_top) <= th_dcr && std::abs(dcl_top) <= th_dcl &&
-                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl) &&
+                ((std::abs(dcr_top) <= th_dcr && std::abs(dcl_top) <= th_dcl &&
+                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl) ||
                 (std::abs(dcr_bottom) <= th_dcr && std::abs(dcl_bottom) <= th_dcl &&
-                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl);
+                 std::abs(tr2 - tr1) <= th_dtr && std::abs(tl2 - tl1) <= th_dtl)) &&
+                (topMT.getPoints().size() + bottomMT.getPoints().size() > m_minimumPulseHeight);
 
             if (passed) {
                 point p1 = topMT.getPointOnTrackByZ(topborder);

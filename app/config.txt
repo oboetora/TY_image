@@ -1,2 +1,2 @@
-input = G:\Scanning\D2023_M3_pl002_re_rescan\100\NewLib
-output = G:\Scanning\D2023_M3_pl002_re_rescan\100\NewLib
+input = G:\Scanning\D2023_M3_pl002_re_rescan\1\NewLib
+output = G:\Scanning\D2023_M3_pl002_re_rescan\1\NewLib

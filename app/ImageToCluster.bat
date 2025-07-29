@@ -4,7 +4,7 @@ setlocal enabledelayedexpansion
 REM === 設定 ===
 set EXE=C:\Users\LEPP\src\TY_image\app\build\Release\ImageToCluster.exe
 set BASE=G:\Scanning\D2023_M3_pl002_re_rescan
-set TOTAL=100
+set TOTAL=1
 
 echo [INFO] Starting sequential execution...
 

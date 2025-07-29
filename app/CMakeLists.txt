@@ -75,57 +75,33 @@ add_library(MicroTrackLib STATIC ${MICROTRACK_SOURCES})
 add_library(BaseTrackLib STATIC ${BASETRACK_SOURCES})
 
 # テスト実行ファイルを作成
-add_executable(Tracking_MT Tracking_MT.cpp)
-add_executable(ClusterToMicroTrack ClusterToMicroTrack.cpp)
-add_executable(ImageToCluster ImageToCluster.cpp)
-add_executable(MicroTrackToBaseTrack MicroTrackToBaseTrack.cpp)
-# テスト実行ファイルにライブラリをリンク
-target_link_libraries(Tracking_MT
-    PRIVATE
-    ImageLib
-    ClusterLib
-    TrackLib
-    PCLLib
-    MicroTrackLib
-    BaseTrackLib
-    ${ROOT_LIBS}
-)
+add_executable(Tracking_MT ../Tracking_MT.cpp)
+add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
+add_executable(ImageToCluster ../ImageToCluster.cpp)
+add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
+add_executable(BT_merge ../BT_merge.cpp)
 
-target_link_libraries(ClusterToMicroTrack
-    PRIVATE
-    ImageLib
-    ClusterLib
-    TrackLib
-    PCLLib
-    MicroTrackLib
-    BaseTrackLib
-    ${ROOT_LIBS}
-)
 
-target_link_libraries(ImageToCluster
-    PRIVATE
-    ImageLib
-    ClusterLib
-    TrackLib
-    PCLLib
-    MicroTrackLib
-    BaseTrackLib
-    ${ROOT_LIBS}
-)
+# すべての実行ファイルにライブラリをリンク
+set(EXECUTABLES Tracking_MT ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge)
+foreach(TARGET ${EXECUTABLES})
+    target_link_libraries(${TARGET} 
+        ImageLib
+        ClusterLib
+        TrackLib
+        PCLLib
+        MicroTrackLib
+        BaseTrackLib
+        ${ROOT_LIBS}
+    )
+    if (OpenMP_FOUND)
+        target_link_libraries(${TARGET} OpenMP::OpenMP_CXX)
+    endif()
 
-target_link_libraries(MicroTrackToBaseTrack
-    PRIVATE
-    ImageLib
-    ClusterLib
-    TrackLib
-    PCLLib
-    MicroTrackLib
-    BaseTrackLib
-    ${ROOT_LIBS}
-)
-
-# テスト実行ファイルにヘッダーファイルの場所を伝える
-target_include_directories(Tracking_MT PRIVATE
-    ${CMAKE_SOURCE_DIR}/../include
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
+    # テスト実行ファイルにヘッダーファイルの場所を伝える
+    target_include_directories(${TARGET} 
+        PRIVATE
+        ${CMAKE_SOURCE_DIR}/../include
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+endforeach()

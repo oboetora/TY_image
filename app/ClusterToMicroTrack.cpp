@@ -24,6 +24,7 @@
 #include "utility.h"
 #include "ConfigIO.h"
 
+
 int main(int argc, char* argv[]) {
     // 初期設定
     std::unordered_map<std::string, std::string> config;
@@ -124,7 +125,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Bottom layer thickness: " << (bottomSurfaces.second - bottomSurfaces.first) << " um" << std::endl;
 
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch);
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 30);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 
@@ -132,6 +133,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
 
     std::cout << "Detecting MicroTracks..." << std::endl;
+
     LineCandidateCut cutfunc = [](const point& p1, const point& p2) {
         float dist = calcDistance(p1, p2);
         if (dist > 25.0f || dist < 1.0f) return false;
@@ -141,11 +143,16 @@ int main(int argc, char* argv[]) {
         return (tanX * tanX + tanY * tanY) <= 0.2f;
     };
 
-    MicroTrackBuilder topBuilder(1.0f, 1.0f, 5, 100.0f, TopLayer, cutfunc);
+    MicroTrackBuilder topBuilder(3.0f, 400.0f, 10, 400.0f, TopLayer, cutfunc);
     std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud);
+    float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
+    mergeTracksRecursive(topTracks, topCenterZ, 3.0f, 0.2f);
 
-    MicroTrackBuilder bottomBuilder(1.0f, 1.0f, 5, 100.0f, BottomLayer, cutfunc);
+    MicroTrackBuilder bottomBuilder(3.0f, 400.0f, 10, 400.0f, BottomLayer, cutfunc);
     std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud);
+    float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
+    mergeTracksRecursive(bottomTracks, bottomCenterZ, 4.0f, 0.5f);
+
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
