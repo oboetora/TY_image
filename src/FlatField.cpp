@@ -71,19 +71,19 @@ bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, in
         }
 
         double gain = (static_cast<double>(npoints) * sum_xy - sum_x * sum_y) / d;
-        double offset = (sum_y*sum_xx - sum_x * sum_xy) / d;
+        double offset = (sum_xx * sum_y - sum_xy * sum_x) / d;
 
         gain_image.data[i] = gain;
         offset_image.data[i] = offset;
     }
 
-    // ゲインとオフセットの画像を保存
-    if(!saveImageAuto(fi_dir + "/gain.raw", gain_image, bit_depth, is_little_endian)){
+    // ゲインとオフセットの画像を保存　32bit floatで保存
+    if(!saveImageAuto(fi_dir + "/gain.raw", gain_image, 32, true)){
         std::cerr << "Failed to save gain image." << std::endl;
         return false;
     }
 
-    if(!saveImageAuto(fi_dir + "/offset.raw", offset_image, bit_depth, is_little_endian)){
+    if(!saveImageAuto(fi_dir + "/offset.raw", offset_image, 32, true)){
         std::cerr << "Failed to save offset image." << std::endl;
         return false;
     }
@@ -106,32 +106,40 @@ bool apply_linear_ffc(ImageND& input_image, const std::string& gain_file, const 
         return false;
     }
 
+    //sizeのチェック
     if(input_image.size() != gain_image.size() || input_image.size() != offset_image.size()) {
         std::cerr << "Input image size does not match gain or offset image size." << std::endl;
         return false;
     }
 
     const float average_offset = offset_image.getAverage();
-    const size_t pixel_count = input_image.size();
+    const size_t slice_size = input_image.width * input_image.height;
 
-    for(size_t i = 0; i < pixel_count; ++i) {
-        // ゲインとオフセットを適用
-        float gain = gain_image.data[i];
+    //3D画像の場合は各スライスごとに処理
+    for(int z = 0; z < input_image.depth; ++z) {
 
-        // ゲインがゼロの場合はスキップ
-        if (std::abs(gain) < 1e-6) {
-            input_image.data[i] = 0.0f;
-            continue;
+        //スライス開始のインデックス
+        const size_t z_offset = z * slice_size;
+
+        //2Dでループ
+        for(size_t i=0;i<slice_size;++i){
+            //補正対象のピクセルのインデックス
+            const size_t pixel_index = z_offset + i;
+
+            //FFCパラメーターのインデックス
+            const size_t param_index = i;
+
+            float gain = gain_image.data[param_index];
+            if(std::abs(gain) < 1e-6) {
+                input_image.data[pixel_index] = 0.0f; // ゼロ除算を避ける
+                continue;
+            }
+
+            //補正
+            float corrected_value = (input_image.data[pixel_index] - offset_image.data[param_index]) / gain;
+            corrected_value += average_offset; // 平均オフセットを加える
+            input_image.data[pixel_index] = std::clamp(corrected_value, 0.0f, 1.0f);
         }
-
-        //補正
-        float corrected_value = (input_image.data[i] - offset_image.data[i]) / gain;
-        corrected_value += average_offset; // 平均オフセットを加える
-        input_image.data[i] = corrected_value;
-
-        // 元のコードでは整数にクリップしていたが、ImageNDはfloatなので不要
-        // 必要なら 0.0f-1.0f の範囲にクリップする
-        // input_image.data[i] = std::clamp(corrected_value, 0.0f, 1.0f);
     }
 
     return true;
