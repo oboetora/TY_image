@@ -1,5 +1,6 @@
 #include "cxxopts.hpp"
 #include "utility.h"
+#include "ConfigIO.h"
 
 #include "Image/ImageND.h"
 #include "Image/RawIO.h"
@@ -60,7 +61,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "[ERROR] Cannot proceed without output directory." << std::endl;
         return 1;
     }
-    
+
     // 残りの処理
     std::string inputFilename = inputDir + "/Basic_Preparation_ZSC/BGDIFF/";
 
@@ -79,6 +80,19 @@ int main(int argc, char* argv[]) {
 
     SaveClusters(topclusters, outputDir + "/top_clusters.clst");
     SaveClusters(bottomclusters, outputDir + "/bottom_clusters.clst");
+
+    std::unordered_map<std::string, std::string> configOut = {
+        {"input", inputDir},
+        {"output", outputDir},
+        {"width", std::to_string(width)},
+        {"height", std::to_string(height)},
+        {"depth", std::to_string(depth)},
+        {"xpitch", std::to_string(xpitch)},
+        {"ypitch", std::to_string(ypitch)},
+        {"zpitch", std::to_string(zpitch)}
+    };
+
+    saveConfig(outputDir + "/config.txt", configOut);
 
     return 0;
 }
