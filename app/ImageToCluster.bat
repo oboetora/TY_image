@@ -4,8 +4,7 @@ setlocal enabledelayedexpansion
 REM === 設定 ===
 set EXE=C:\Users\LEPP\src\TY_image\app\build\Release\ImageToCluster.exe
 set BASE=G:\Scanning\D2023_M3_pl002_re_rescan
-set TOTAL=1
-
+set TOTAL=0
 echo [INFO] Starting sequential execution...
 
 for /L %%i in (0,1,%TOTAL%) do (
@@ -13,7 +12,7 @@ for /L %%i in (0,1,%TOTAL%) do (
     set "OUTPUT=!BASE!\%%i\NewLib"
     echo.
     echo [INFO] Processing %%i
-    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --width 640 --height 512 --depth 572 --xpitch 0.27 --ypitch 0.27 --zpitch 0.72
+    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --width 640 --height 512 --depth 572 --xpitch 0.27 --ypitch 0.27 --zpitch 0.70
 
     if errorlevel 1 (
         echo [ERROR] Processing %%i failed.

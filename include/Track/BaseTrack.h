@@ -30,17 +30,17 @@ private:
 };
 
 struct YoshimotoParams {
-    double th_pos = 2.25;              //[mkm]
-    double th_angle = 3.6;             //[mkm]
-    double rate_pos_radial = 0.1;
-    double rate_pos_lateral = 0;
-    double rate_angle_radial = 0.35;
-    double rate_angle_lateral = 0;
-    double th_pos_radial_max = 9;      //[mkm]
-    double th_pos_lateral_max = 2.25;  //[mkm]
-    double th_angle_radial_max = 24.3; //[mkm]
-    double th_angle_lateral_max = 3.6; //[mkm]
-    double emu = 65.; // 2018 geometry
+    float th_pos = 2.25;              //[mkm]
+    float th_angle = 3.6;             //[mkm]
+    float rate_pos_radial = 0.1;
+    float rate_pos_lateral = 0;
+    float rate_angle_radial = 0.35;
+    float rate_angle_lateral = 0;
+    float th_pos_radial_max = 9;      //[mkm]
+    float th_pos_lateral_max = 2.25;  //[mkm]
+    float th_angle_radial_max = 24.3; //[mkm]
+    float th_angle_lateral_max = 3.6; //[mkm]
+    float emu = 65.; // 2018 geometry
 };
 
 class BaseTrackBuilder {

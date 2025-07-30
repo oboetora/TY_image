@@ -9,7 +9,7 @@
 int main() {
     const std::string basePath = "G:/Scanning/D2023_M3_pl002_re_rescan/";
     const std::string treeName = "nt";  // あなたのTTree名に変更してください
-    const std::string outputFileName = basePath + "NewLib/merged.root";
+    const std::string outputFileName = basePath + "NewLib/bt_all.root";
 
     TChain chain(treeName.c_str());
 

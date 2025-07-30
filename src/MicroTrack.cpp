@@ -4,6 +4,36 @@
 #include <iostream>
 #include <vector>
 
+#include <iostream>
+#include <cmath>
+#include <limits> // NaN, Inf チェック用
+
+
+
+
+std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
+    std::vector<std::vector<point>> lines = LineDetection(
+        cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
+    );
+    std::vector<MicroTrack> microTracks;
+    for (const auto& line : lines) {
+        if (line.size() < 2) continue;
+        Track track = linearFit(line);
+        MicroTrack microTrack(track.getPoint1(), track.getPoint2());
+        microTrack.setLayerID(LayerID);
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2)
+        && (microTrack.getPoint1().x != 0 && microTrack.getPoint1().y != 0)
+        && (microTrack.getPoint2().x != 0 && microTrack.getPoint2().y != 0 && microTrack.getPoint2().z != 0);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        microTracks.push_back(microTrack);
+    }
+    return microTracks;
+}
+
 void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename) {
     TFile* file = TFile::Open(filename.c_str(), "RECREATE");
     if (file->IsZombie()) {
@@ -59,7 +89,7 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
 
     for (const auto& track : tracks) {
 
-        // x1, x2, y1, y2, ax1, ax2, ay1, ay2 には何も書き込まない（初期値のまま）
+        //ax1, ax2, ay1, ay2 には何も書き込まない（初期値のまま）
 
         // ph1, ph2 には点列数をセット
         ph1 = static_cast<int>(track.points.size());
@@ -68,8 +98,12 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
         // その他の情報
         auto p1 = track.getPoint1();
         auto p2 = track.getPoint2();
-        z1 = p1.z;
-        z2 = p2.z;
+        z1 = p1.z;//z = 0
+        z2 = p2.z;//z = 100
+        x1 = p1.x;
+        y1 = p1.y;
+        x2 = p2.x;
+        y2 = p2.y;
         x = (p1.x + p2.x) / 2.0f;
         y = (p1.y + p2.y) / 2.0f;
         ax = track.getTx();
@@ -113,7 +147,7 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
         return tracks;
     }
 
-    float x = 0, y = 0, ax = 0, ay = 0, z1 = 0, z2 = 0;
+    float x = 0, y = 0, ax = 0, ay = 0, z1 = 0, z2 = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0;
     int layerID = 0;
     int ph1 = 0;
     std::vector<float> points_x, points_y, points_z;
@@ -121,8 +155,10 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     std::vector<float>* ptry = &points_y;
     std::vector<float>* ptrz = &points_z;
 
-    tree->SetBranchAddress("x", &x);
-    tree->SetBranchAddress("y", &y);
+    tree->SetBranchAddress("x1", &x1);
+    tree->SetBranchAddress("y1", &y1);
+    tree->SetBranchAddress("x2", &x2);
+    tree->SetBranchAddress("y2", &y2);
     tree->SetBranchAddress("ax", &ax);
     tree->SetBranchAddress("ay", &ay);
     tree->SetBranchAddress("z1", &z1);
@@ -136,7 +172,7 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     Long64_t nentries = tree->GetEntries();
     for (Long64_t i = 0; i < nentries; ++i) {
         tree->GetEntry(i);
-        MicroTrack track({0,x,y,0,0}, ax, ay);
+        MicroTrack track({0,x1,y1,z1,0}, ax, ay);
         // 点列の復元
         points_x.resize(ph1);
         points_y.resize(ph1);
@@ -153,18 +189,178 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     return tracks;
 }
 
-std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
-    std::vector<std::vector<point>> lines = LineDetection(
-        cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
-    );
-    std::vector<MicroTrack> microTracks;
-    for (const auto& line : lines) {
-        if (line.size() < 2) continue;
-        Track track = linearFit(line);
-        MicroTrack microTrack(track.getPoint1(), track.getPoint2());
-        microTrack.setLayerID(LayerID);
-        microTrack.points = line;
-        microTracks.push_back(microTrack);
+
+
+float calcDistance(const MicroTrack& tr1, const MicroTrack& tr2, float centerofbase) {
+    try {
+        // 各直線の端点を取得
+        point p1 = tr1.getPointOnTrackByZ(centerofbase);
+        point p2 = tr2.getPointOnTrackByZ(centerofbase);
+
+        // X, Y 軸方向の距離を計算
+        float dx = p1.x - p2.x;
+        float dy = p1.y - p2.y;
+
+        // 3次元距離を計算
+        float distance = sqrt(dx * dx + dy * dy);
+
+        if (std::isnan(distance) || std::isinf(distance)) {
+            std::cerr << "calcDistance: Invalid distance calculated! dx=" << dx << ", dy=" << dy << std::endl;
+            return 0.0; // エラーを示す値を返す
+        }
+
+        return distance;
+    } catch (const std::exception& e) {
+        std::cerr << "Exception in calcDistance: " << e.what() << std::endl;
+        return 0.0; // エラーを示す値を返す
     }
-    return microTracks;
 }
+
+// 2つの直線 (MicroTrack) 間の角度を計算する関数
+float calcAngle(const MicroTrack& tr1, const MicroTrack& tr2) {
+    try {
+        // 各直線の端点を取得
+        point p1_1 = tr1.getPoint1();
+        point p1_2 = tr1.getPoint2();
+        point p2_1 = tr2.getPoint1();
+        point p2_2 = tr2.getPoint2();
+
+        // 方向ベクトルを計算
+        float dx1 = p1_2.x - p1_1.x;
+        float dy1 = p1_2.y - p1_1.y;
+        float dz1 = p1_2.z - p1_1.z;
+        float dx2 = p2_2.x - p2_1.x;
+        float dy2 = p2_2.y - p2_1.y;
+        float dz2 = p2_2.z - p2_1.z;
+
+        // 各ベクトルの長さを計算
+        float magnitude1 = sqrt(dx1 * dx1 + dy1 * dy1 + dz1 * dz1);
+        float magnitude2 = sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
+        
+        
+        if (magnitude1 == 0.0f || magnitude2 == 0.0f) {
+            std::cerr << "calcAngle: Zero magnitude detected! magnitude1=" << magnitude1 << ", magnitude2=" << magnitude2 << std::endl;
+            // デバッグ情報の出力
+        std::cout << "calcAngle: magnitude1=" << magnitude1 << ", magnitude2=" << magnitude2 << std::endl;
+        std::cout << "  dx1=" << dx1 << ", dy1=" << dy1 << ", dz1=" << dz1 << std::endl;
+        std::cout << "  dx2=" << dx2 << ", dy2=" << dy2 << ", dz2=" << dz2 << std::endl;
+        std::cout << "  p2_1.x=" << p2_1.x << ", p2_1.y=" << p2_1.y << ", p2_1.z=" << p2_1.z << std::endl;
+        std::cout << "  p2_2.x=" << p2_2.x << ", p2_2.y=" << p2_2.y << ", p2_2.z=" << p2_2.z << std::endl;
+
+            return 0.0; // エラーを示す値を返す
+        }
+
+        // 内積を計算
+        float dotProduct = dx1 * dx2 + dy1 * dy2 + dz1 * dz2;
+
+        // 角度を計算 (ラジアン)
+        float cosTheta = dotProduct / (magnitude1 * magnitude2);
+
+        // if (cosTheta < -1.0f || cosTheta > 1.0f) {
+        //     std::cerr << "calcAngle: cosTheta out of range! cosTheta=" << cosTheta << std::endl;
+        //     // 丸め誤差などで範囲外になることがあるので、クリップする
+        //     cosTheta = std::max(-1.0f, std::min(1.0f, cosTheta));
+        // }
+
+        float theta = acos(cosTheta);
+
+        if (std::isnan(theta) || std::isinf(theta)) {
+            std::cerr << "calcAngle: Invalid angle calculated! cosTheta=" << cosTheta << std::endl;
+            return 0.0f; // エラーを示す値を返す
+        }
+
+        return theta;
+    } catch (const std::exception& e) {
+        std::cerr << "Exception in calcAngle: " << e.what() << std::endl;
+        return 0.0f; // エラーを示す値を返す
+    }
+}
+
+MicroTrack mergeTracks(const MicroTrack& tr1, const MicroTrack& tr2) {
+    MicroTrack newTrack;
+
+    try {
+        // 点群を結合
+        std::vector<point> tr1Points = tr1.getPoints();
+        std::vector<point> tr2Points = tr2.getPoints();
+        std::vector<point> combinedPoints = tr1Points;
+        combinedPoints.insert(combinedPoints.end(), tr2Points.begin(), tr2Points.end());
+        // 新しい直線にフィット
+        Track fittedTrack = linearFit(combinedPoints);
+
+        // MicroTrack にフィット結果を設定
+        newTrack.createTrackFromPoints(fittedTrack.getPoint1(), fittedTrack.getPoint2());
+        newTrack.points = combinedPoints;
+
+    } catch (const std::exception& e) {
+        std::cerr << "Exception in mergeTracks: " << e.what() << std::endl;
+        // エラー処理：空のトラックを返すなどの対応
+        return MicroTrack();
+    }
+
+    return newTrack;
+}
+bool mergeTracksRecursive(std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh, int recursionLevel) {
+
+    // std::cout << "Starting track merging (recursive), level = " << recursionLevel << std::endl;
+
+    bool merged = false; // マージが行われたかどうか
+
+    // isValid 配列を初期化
+    std::vector<bool> isValid(input_tracks.size(), true);
+
+    // 可能なすべての組み合わせを試す
+    for (size_t i = 0; i < input_tracks.size(); ++i) {
+        //std::cout << "Outer loop i = " << i << ", size = " << input_tracks.size() << std::endl;
+        if (!isValid[i]) continue; // 無効なトラックはスキップ
+
+        for (size_t j = i + 1; j < input_tracks.size(); ++j) {
+            // std::cout << "  Inner loop j = " << j << ", size = " << input_tracks.size() << std::endl;
+            if (!isValid[j]) continue; // 無効なトラックはスキップ
+
+            MicroTrack& tr1 = input_tracks[i];
+            MicroTrack& tr2 = input_tracks[j];
+
+            double D = calcDistance(tr1, tr2, centerofbase);
+            double Theta = calcAngle(tr1, tr2);
+
+            // calcAngle がエラーを示す値を返した場合、マージをスキップ
+            if (Theta == -1.0) {
+                std::cerr << "mergeTracksRecursive: Skipping merge due to invalid angle." << std::endl;
+                continue;
+            }
+
+            // std::cout << "    D = " << D << ", Theta = " << Theta << std::endl;
+
+            if ((D < d_thresh && std::fabs(Theta) < th_thresh) || (D < d_thresh && std::fabs(Theta - 180) < th_thresh)) {
+                // std::cout << "Merging tracks " << i << " and " << j << std::endl;
+                MicroTrack merged_track = mergeTracks(tr1, tr2);
+
+                // マージされたトラックを無効化
+                input_tracks.erase(input_tracks.begin() + j);
+                input_tracks.erase(input_tracks.begin() + i); 
+                // 新しいトラックを追加
+                input_tracks.push_back(merged_track);
+
+                merged = true;
+                break; // マージしたら、外側のループを再開
+            }
+        }
+        if (merged) {
+            // std::cout << "Outer loop break, merged = true" << std::endl;
+            break; // マージしたら、外側のループを再開
+        }
+        // std::cout << "Outer loop continue, merged = false" << std::endl;
+    }
+
+    // マージが行われた場合は、再帰的に呼び出す
+    if (merged) {
+        // std::cout << "Recursive call to mergeTracksRecursive" << std::endl;
+        mergeTracksRecursive(input_tracks, centerofbase, d_thresh, th_thresh, recursionLevel + 1);
+    }
+    else {
+        std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
+    }
+    return true;
+}
+

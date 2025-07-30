@@ -14,14 +14,14 @@ inline Track linearFit(const std::vector<point>& points) {
         return output;
     }
 
-    double sumX = 0.0, sumY = 0.0, sumZ = 0.0;
-    double sumXZ = 0.0, sumYZ = 0.0, sumZ2 = 0.0;
+    float sumX = 0.0, sumY = 0.0, sumZ = 0.0;
+    float sumXZ = 0.0, sumYZ = 0.0, sumZ2 = 0.0;
     size_t n = points.size();
 
     for (const auto& point : points) {
-        double x = point.x;
-        double y = point.y;
-        double z = point.z;
+        float x = point.x;
+        float y = point.y;
+        float z = point.z;
         sumX += x;
         sumY += y;
         sumZ += z;
@@ -30,8 +30,8 @@ inline Track linearFit(const std::vector<point>& points) {
         sumZ2 += z * z;
     }
 
-    double tanX, tanY, x0, y0;
-    double denom = n * sumZ2 - sumZ * sumZ;
+    float tanX, tanY, x0, y0;
+    float denom = n * sumZ2 - sumZ * sumZ;
 
     if (denom == 0) {
         tanX = 0.0f;
@@ -63,22 +63,22 @@ inline Track linearFitFixedPoint(const std::vector<point>& points, const point& 
         return output;
     }
 
-    double x0 = fixedPoint.x;
-    double y0 = fixedPoint.y;
-    double z0 = fixedPoint.z;
+    float x0 = fixedPoint.x;
+    float y0 = fixedPoint.y;
+    float z0 = fixedPoint.z;
 
-    double sumXZ_prime = 0.0, sumYZ_prime = 0.0, sumZ_prime2 = 0.0;
-    double sumZ_prime = 0.0;
+    float sumXZ_prime = 0.0, sumYZ_prime = 0.0, sumZ_prime2 = 0.0;
+    float sumZ_prime = 0.0;
     size_t n = points.size();
 
     for (const auto& point : points) {
-        double x = point.x;
-        double y = point.y;
-        double z = point.z;
+        float x = point.x;
+        float y = point.y;
+        float z = point.z;
 
-        double x_prime = x - x0;
-        double y_prime = y - y0;
-        double z_prime = z - z0;
+        float x_prime = x - x0;
+        float y_prime = y - y0;
+        float z_prime = z - z0;
 
         sumXZ_prime += x_prime * z_prime;
         sumYZ_prime += y_prime * z_prime;
@@ -86,9 +86,9 @@ inline Track linearFitFixedPoint(const std::vector<point>& points, const point& 
         sumZ_prime += z_prime;
     }
 
-    double tanX, tanY;
-    double n_adj = n; //固定点は加味しない
-    double denom = n_adj * sumZ_prime2 - sumZ_prime * sumZ_prime;
+    float tanX, tanY;
+    float n_adj = n; //固定点は加味しない
+    float denom = n_adj * sumZ_prime2 - sumZ_prime * sumZ_prime;
 
     if (denom == 0) {
         tanX = 0.0f;

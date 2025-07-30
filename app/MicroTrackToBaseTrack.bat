@@ -4,7 +4,7 @@ setlocal enabledelayedexpansion
 set EXE=C:\Users\LEPP\src\TY_image\app\build\Release\MicroTrackToBaseTrack.exe
 set BASE=G:\Scanning\D2023_M3_pl002_re_rescan
 set START=0
-set END=1
+set END=99
 
 for /L %%i in (%START%,1,%END%) do (
     set INPUT=%BASE%\%%i\NewLib

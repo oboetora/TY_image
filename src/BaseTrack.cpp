@@ -19,48 +19,48 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
     float bottomborder
 ) const {
     std::vector<BaseTrack> baseTracks;
-
+    std::cout << m_minimumPulseHeight << " " << topTrack.size() << " " << bottomTrack.size() << std::endl;
     
-    double baseThickness = bottomborder - topborder;
+    float baseThickness = bottomborder - topborder;
 
     // Yoshimotoアルゴリズムに基づくペアリング
     for (const auto& topMT : topTrack) {
         point crosspointTop = topMT.getPointOnTrackByZ(topborder);
 
         // 回転パラメータ計算
-        double vx1 = topMT.getTx() * m_params.emu;
-        double vy1 = topMT.getTy() * m_params.emu;
-        double rot = -std::atan2(vy1, vx1);
-        double cosr = std::cos(rot);
-        double sinr = std::sin(rot);
-        double length = std::abs(vx1 * cosr - vy1 * sinr);
+        float vx1 = topMT.getTx() * m_params.emu;
+        float vy1 = topMT.getTy() * m_params.emu;
+        float rot = -std::atan2(vy1, vx1);
+        float cosr = std::cos(rot);
+        float sinr = std::sin(rot);
+        float length = std::abs(vx1 * cosr - vy1 * sinr);
 
-        double tr1 = vx1 * cosr - vy1 * sinr;
-        double tl1 = vx1 * sinr + vy1 * cosr;
+        float tr1 = vx1 * cosr - vy1 * sinr;
+        float tl1 = vx1 * sinr + vy1 * cosr;
 
-        double th_dcr = std::min(m_params.th_pos + length * m_params.rate_pos_radial, m_params.th_pos_radial_max);
-        double th_dcl = std::min(m_params.th_pos + length * m_params.rate_pos_lateral, m_params.th_pos_lateral_max);
-        double th_dtr = std::min(m_params.th_angle + length * m_params.rate_angle_radial, m_params.th_angle_radial_max);
-        double th_dtl = std::min(m_params.th_angle + length * m_params.rate_angle_lateral, m_params.th_angle_lateral_max);
+        float th_dcr = std::min(m_params.th_pos + length * m_params.rate_pos_radial, m_params.th_pos_radial_max);
+        float th_dcl = std::min(m_params.th_pos + length * m_params.rate_pos_lateral, m_params.th_pos_lateral_max);
+        float th_dtr = std::min(m_params.th_angle + length * m_params.rate_angle_radial, m_params.th_angle_radial_max);
+        float th_dtl = std::min(m_params.th_angle + length * m_params.rate_angle_lateral, m_params.th_angle_lateral_max);
 
         for (const auto& bottomMT : bottomTrack) {
             point crosspointBottom = bottomMT.getPointOnTrackByZ(bottomborder);
 
-            double vx2 = bottomMT.getTx() * m_params.emu;
-            double vy2 = bottomMT.getTy() * m_params.emu;
+            float vx2 = bottomMT.getTx() * m_params.emu;
+            float vy2 = bottomMT.getTy() * m_params.emu;
 
-            double tr2 = vx2 * cosr - vy2 * sinr;
-            double tl2 = vx2 * sinr + vy2 * cosr;
+            float tr2 = vx2 * cosr - vy2 * sinr;
+            float tl2 = vx2 * sinr + vy2 * cosr;
 
             // 上端
-            double dcr_top = (crosspointBottom.x - crosspointTop.x) * cosr - (crosspointBottom.y - crosspointTop.y) * sinr;
-            double dcl_top = (crosspointBottom.x - crosspointTop.x) * sinr + (crosspointBottom.y - crosspointTop.y) * cosr;
+            float dcr_top = (crosspointBottom.x - crosspointTop.x) * cosr - (crosspointBottom.y - crosspointTop.y) * sinr;
+            float dcl_top = (crosspointBottom.x - crosspointTop.x) * sinr + (crosspointBottom.y - crosspointTop.y) * cosr;
 
             // 下端
             point crosspointTop_bottom = topMT.getPointOnTrackByZ(bottomborder);
             point crosspointBottom_bottom = bottomMT.getPointOnTrackByZ(bottomborder);
-            double dcr_bottom = (crosspointBottom_bottom.x - crosspointTop_bottom.x) * cosr - (crosspointBottom_bottom.y - crosspointTop_bottom.y) * sinr;
-            double dcl_bottom = (crosspointBottom_bottom.x - crosspointTop_bottom.x) * sinr + (crosspointBottom_bottom.y - crosspointTop_bottom.y) * cosr;
+            float dcr_bottom = (crosspointBottom_bottom.x - crosspointTop_bottom.x) * cosr - (crosspointBottom_bottom.y - crosspointTop_bottom.y) * sinr;
+            float dcl_bottom = (crosspointBottom_bottom.x - crosspointTop_bottom.x) * sinr + (crosspointBottom_bottom.y - crosspointTop_bottom.y) * cosr;
 
             bool passed =
                 ((std::abs(dcr_top) <= th_dcr && std::abs(dcl_top) <= th_dcl &&
