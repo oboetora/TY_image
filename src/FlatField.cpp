@@ -31,7 +31,7 @@ bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, in
         for(int j=1;j<=nfiles_per_point;++j){
             std::string filename = dirname + "/frame_" + std::to_string(j) + ".raw";
             ImageND image(width, height, 1);//2D画像として読み込み
-            if(!loadImageAuto(filename, image, bit_depth, is_little_endian)){
+            if(loadImageAuto(filename, image, bit_depth, is_little_endian)){
                 point_images.push_back(std::move(image));
             }
             else{
