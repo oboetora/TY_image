@@ -9,16 +9,17 @@
 #include <limits> // NaN, Inf チェック用
 
 
-
-
 std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
-    std::vector<std::vector<point>> lines = LineDetection(
+    std::vector<std::vector<point>> lines = LineDetection_ranking(
         cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
     );
     std::vector<MicroTrack> microTracks;
+
+
     for (const auto& line : lines) {
         if (line.size() < 2) continue;
         Track track = linearFit(line);
+        
         MicroTrack microTrack(track.getPoint1(), track.getPoint2());
         microTrack.setLayerID(LayerID);
         microTrack.points = line;
@@ -31,7 +32,77 @@ std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const 
         }
         microTracks.push_back(microTrack);
     }
+
+
     return microTracks;
+}
+
+std::vector<MicroTrack> MicroTrackBuilder::build_FixedFit(const PointCloud& cloud, float borderz) const {
+    std::vector<std::vector<point>> lines = LineDetection(
+        cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
+    );
+    std::vector<MicroTrack> microTracks;
+
+    for (const auto& line : lines) {
+        if (line.size() < 2) continue;
+        // 上下トラックの境界を固定してフィットする
+        //lineのうち、borderzに最も近いz座標を持つ点を探す
+        float mindz = std::numeric_limits<float>::max();
+        int mindzIndex = -1;
+        for(int i=0; i<line.size(); i++){
+            float dz = std::abs(line[i].z - borderz);
+            if(dz < mindz){
+                mindz = dz;
+                mindzIndex = i;
+            }
+        }
+        point fixedpoint = line[mindzIndex];
+        Track track = linearFitFixedPoint(line, fixedpoint);
+        // 後は一緒        
+        MicroTrack microTrack(track.getPoint1(), track.getPoint2());
+        microTrack.setLayerID(LayerID);
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2)
+        && (microTrack.getPoint1().x != 0 && microTrack.getPoint1().y != 0)
+        && (microTrack.getPoint2().x != 0 && microTrack.getPoint2().y != 0 && microTrack.getPoint2().z != 0);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        microTracks.push_back(microTrack);
+    }
+
+    return microTracks;
+}
+
+
+bool Refit(std::vector<MicroTrack>& tracks, float borderz){
+    for(int i=0;i<tracks.size();i++){
+        MicroTrack track = tracks[i];
+        //lineのうち、borderzに最も近いz座標を持つ点を探す
+        float mindz = std::numeric_limits<float>::max();
+        int mindzIndex = -1;
+        std::vector<point> line = track.getPoints();//コピーコンストラクタ
+        for(int i=0; i<line.size(); i++){
+            float dz = std::abs(line[i].z - borderz);
+            if(dz < mindz){
+                mindz = dz;
+                mindzIndex = i;
+            }
+        }
+        point fixedpoint = line[mindzIndex];
+        Track tr = linearFitFixedPoint(line, fixedpoint);
+        MicroTrack microTrack(tr.getPoint1(), tr.getPoint2());
+        microTrack.setLayerID(track.getLayerID());
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        // 置き換え
+        tracks[i] = microTrack;
+    }
 }
 
 void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename) {
@@ -363,4 +434,173 @@ bool mergeTracksRecursive(std::vector<MicroTrack>& input_tracks, double centerof
     }
     return true;
 }
+bool mergeTracks2DDistanceIterative(std::vector<MicroTrack>& input_tracks, double d_thresh) {
+    bool merged = true; // ループ開始のためにtrueに初期化
+    while (merged) {
+        merged = false; // ループの開始時にfalseにリセット
+        std::vector<bool> isValid(input_tracks.size(), true); // ループごとにisValidを初期化
 
+        for (size_t i = 0; i < input_tracks.size(); ++i) {
+            if (!isValid[i]) continue;
+
+            for (size_t j = i + 1; j < input_tracks.size(); ++j) {
+                if (!isValid[j]) continue;
+
+                MicroTrack& tr1 = input_tracks[i];
+                MicroTrack& tr2 = input_tracks[j];
+                
+                // 同じZ座標に点があるか確認
+                bool hasCommonZ = false;
+                for (const auto& pt1 : tr1.getPoints()) {
+                    for (const auto& pt2 : tr2.getPoints()) {
+                        if (std::abs(pt1.z - pt2.z) < 1e-6) {
+                            hasCommonZ = true;
+                            break;
+                        }
+                    }
+                }
+                if (hasCommonZ) break;
+
+
+                // 重心計算
+                point center1 = {0, 0, 0, 0, 0};
+                point center2 = {0, 0, 0, 0, 0};
+                for (int i = 0;i<tr1.getPoints().size();i++){ 
+                    const auto& pt = tr1.getPoints()[i];
+                    center1.x += pt.x;
+                    center1.y += pt.y;
+                    center1.z += pt.z;
+                }
+                for (int i = 0;i<tr2.getPoints().size();i++){ 
+                    const auto& pt = tr2.getPoints()[i];
+                    center2.x += pt.x;
+                    center2.y += pt.y;
+                    center2.z += pt.z;
+                }
+                center1.x /= tr1.getPoints().size();
+                center1.y /= tr1.getPoints().size();
+                center1.z /= tr1.getPoints().size();
+                center2.x /= tr2.getPoints().size();
+                center2.y /= tr2.getPoints().size();
+                center2.z /= tr2.getPoints().size();
+
+                // 2次元距離計算
+                float dx = center1.x - center2.x;
+                float dy = center1.y - center2.y;
+                float D = sqrt(dx * dx + dy * dy);
+
+                
+
+                if (D < d_thresh && !hasCommonZ) {
+                    MicroTrack merged_track = mergeTracks(tr1, tr2);
+
+                    // input_tracksからtr1とtr2を削除
+                    // より効率的な削除方法
+                    if (i < j) {
+                        input_tracks.erase(input_tracks.begin() + j); // jを先に消す
+                        input_tracks.erase(input_tracks.begin() + i);
+                    } else {
+                        input_tracks.erase(input_tracks.begin() + i);
+                        input_tracks.erase(input_tracks.begin() + j);
+                    }
+
+                    // 新しいトラックを追加
+                    input_tracks.push_back(merged_track);
+
+                    merged = true;
+                    break; // 内側のループを抜ける
+                }
+            }
+            if (merged) break; // 外側のループを抜ける
+        }
+    }
+
+    std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
+    return true;
+}
+//基本は再帰的マージ。しかし、点群の2次元距離を計算して、近いものをマージする
+bool mergeTracks2DDistance(std::vector<MicroTrack>& input_tracks, double d_thresh) {
+    bool merged = false; // マージが行われたかどうか
+
+    // isValid 配列を初期化
+    std::vector<bool> isValid(input_tracks.size(), true);
+
+    // 可能なすべての組み合わせを試す
+    for (size_t i = 0; i < input_tracks.size(); ++i) {
+        //std::cout << "Outer loop i = " << i << ", size = " << input_tracks.size() << std::endl;
+        if (!isValid[i]) continue; // 無効なトラックはスキップ
+
+        for (size_t j = i + 1; j < input_tracks.size(); ++j) {
+            // std::cout << "  Inner loop j = " << j << ", size = " << input_tracks.size() << std::endl;
+            if (!isValid[j]) continue; // 無効なトラックはスキップ
+
+            MicroTrack& tr1 = input_tracks[i];
+            MicroTrack& tr2 = input_tracks[j];
+
+            //それぞれの点群の重心点を計算
+            point center1 = {0, 0, 0, 0, 0};
+            point center2 = {0, 0, 0, 0, 0};
+            for (const auto& pt : tr1.getPoints()) {
+                center1.x += pt.x;
+                center1.y += pt.y;
+                center1.z += pt.z;
+            }
+            for (const auto& pt : tr2.getPoints()) {
+                center2.x += pt.x;
+                center2.y += pt.y;
+                center2.z += pt.z;
+            }
+            center1.x /= tr1.getPoints().size();
+            center1.y /= tr1.getPoints().size();
+            center1.z /= tr1.getPoints().size();
+            center2.x /= tr2.getPoints().size();
+            center2.y /= tr2.getPoints().size();
+            center2.z /= tr2.getPoints().size();
+
+            // 2次元距離を計算
+            float dx = center1.x - center2.x;
+            float dy = center1.y - center2.y;
+            float D = sqrt(dx * dx + dy * dy);
+
+            //さらに、同じZ座標に2つ以上点がある場合は、マージしない
+            bool hasCommonZ = false;
+            for (const auto& pt1 : tr1.getPoints()) {
+                for (const auto& pt2 : tr2.getPoints()) {
+                    if (std::abs(pt1.z - pt2.z) < 1e-6) { // Z座標がほぼ等しい
+                        hasCommonZ = true;
+                        break;
+                    }
+                }
+                if (hasCommonZ) break;
+            }
+            if (D < d_thresh && !hasCommonZ) {
+                // std::cout << "Merging tracks " << i << " and " << j << std::endl;
+                MicroTrack merged_track = mergeTracks(tr1, tr2);
+
+                // マージされたトラックを無効化
+                input_tracks.erase(input_tracks.begin() + j);
+                input_tracks.erase(input_tracks.begin() + i); 
+                // 新しいトラックを追加
+                input_tracks.push_back(merged_track);
+
+                merged = true;
+                break; // マージしたら、外側のループを再開
+            }
+        }
+        if (merged) {
+            // std::cout << "Outer loop break, merged = true" << std::endl;
+            break; // マージしたら、外側のループを再開
+        }
+        // std::cout << "Outer loop continue, merged = false" << std::endl;
+    }
+
+    // マージが行われた場合は、再帰的に呼び出す
+    if (merged) {
+        // std::cout << "Recursive call to mergeTracksRecursive" << std::endl;
+        mergeTracks2DDistance(input_tracks,d_thresh);
+    }
+    else {
+        std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
+    }
+    return true;
+}

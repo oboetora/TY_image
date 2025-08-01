@@ -21,7 +21,7 @@
 #include <string>
 #include <cxxopts.hpp>
 #include "utility.h"
-#include "ConfigIO.h"
+#include "Config.h"
 
 inline std::unordered_map<std::string, float> loadSurfaceData(const std::string& filename) {
     std::unordered_map<std::string, float> surfaceData;
@@ -111,7 +111,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Loaded top tracks size: " << loadedTopTracks.size() << std::endl;
     std::cout << "Loaded bottom tracks size: " << loadedBottomTracks.size() << std::endl;
 
-    std::string surfaceFile = outputDir + "\\surfaces.txt";
+    std::string surfaceFile = inputDir + "/surfaces.txt";
     auto surfaces = loadSurfaceData(surfaceFile);
 
     float topMin = surfaces["TopSurfaceMin"];

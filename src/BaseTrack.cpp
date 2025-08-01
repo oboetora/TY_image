@@ -96,6 +96,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
     // ブランチの定義
     long long rawid;     // bt.id
     float x, y, ax, ay;   // bt.p (x, y), bt.d (ax, ay)
+    int ph;
     int pl, isg, ph1;     // mt1.id, isg1, mt1.points.size()
     float ax1, ay1, x1, y1, z1; // mt1.ax, mt1.ay, mt1.x, mt1.y, mt1.z
     int pos1, col1, row1, zone1, isg1; // ダミー
@@ -118,6 +119,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
     tree->Branch("ay", &ay, "ay/F");
     tree->Branch("x", &x, "x/F");
     tree->Branch("y", &y, "y/F");
+    tree->Branch("ph", &ph, "ph/I");
 	tree->Branch("crossx1", &crossx1, "crossx1/F");
 	tree->Branch("crossy1", &crossy1, "crossy1/F");
 	tree->Branch("crossz1", &crossz1, "crossz1/F");
@@ -164,7 +166,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
     // BaseTrackデータをNtupleに追加
     for (const auto& baseTrack : baseTracks) {
         MicroTrack mt1 = baseTrack.getTopMicroTrack();
-        Track mt2 = baseTrack.getBottomMicroTrack();
+        MicroTrack mt2 = baseTrack.getBottomMicroTrack();
 
         // ベーストラック（bt）の情報を書き込む
         rawid = 0;
@@ -172,6 +174,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
         y = (baseTrack.getPoint1().y + baseTrack.getPoint2().y) / 2;
         ax = baseTrack.getTx();
         ay = baseTrack.getTy();
+        ph = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();
         crossx1 = baseTrack.getPoint1().x;
         crossy1 = baseTrack.getPoint1().y;
         crossz1 = baseTrack.getPoint1().z;
@@ -200,7 +203,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
 
         // mt.firstの情報を書き込む
         rawid1 = 0;
-        ph1 = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();
+        ph1 = baseTrack.getTopMicroTrack().getPoints().size();
         ax1 = baseTrack.getTopMicroTrack().getTx();
         ay1 = baseTrack.getTopMicroTrack().getTy();
         x1 = baseTrack.getPoint1().x;
@@ -209,7 +212,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
 		isg = 0; //ダミー
         // mt.secondの情報を書き込む
         rawid2 = 0;
-        ph2 = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();
+        ph2 = baseTrack.getBottomMicroTrack().getPoints().size();
         ax2 = baseTrack.getBottomMicroTrack().getTx();
         ay2 = baseTrack.getBottomMicroTrack().getTy();
         x2 = baseTrack.getPoint2().x;

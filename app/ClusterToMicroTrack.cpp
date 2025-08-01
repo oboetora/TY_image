@@ -22,8 +22,10 @@
 
 #include "cxxopts.hpp"
 #include "utility.h"
-#include "ConfigIO.h"
+#include "Config.h"
 
+// #define LinearFit
+#define FixedFit
 
 int main(int argc, char* argv[]) {
     // 初期設定
@@ -103,7 +105,7 @@ int main(int argc, char* argv[]) {
 
     std::cout << "Loading clusters..." << std::endl;
     std::vector<Cluster> topclusters = LoadClusters(inputDir + "\\top_clusters.clst");
-    std::vector<Cluster> bottomclusters = LoadClusters(outputDir + "\\bottom_clusters.clst");
+    std::vector<Cluster> bottomclusters = LoadClusters(inputDir + "\\bottom_clusters.clst");
     std::cout << std::endl;
 
     std::cout << "Translating clusters..." << std::endl;
@@ -124,7 +126,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Bottom layer thickness: " << (bottomSurfaces.second - bottomSurfaces.first) << " um" << std::endl;
 
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 30);
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 20);//default: 2,2,30
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 
@@ -135,25 +137,34 @@ int main(int argc, char* argv[]) {
 
     LineCandidateCut cutfunc = [](const point& p1, const point& p2) {
         float dist = calcDistance(p1, p2);
-        if (dist > 25.0f || dist < 1.0f) return false;
+        if (dist > 25.0f || dist < 3.0f) return false;
         float dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z;
         if (dz == 0) return false;
         float tanX = dx / dz, tanY = dy / dz;
-        return sqrt(tanX * tanX + tanY * tanY) < 0.5f;
+        return sqrt(tanX * tanX + tanY * tanY) < 0.2f;
     };
 
-    MicroTrackBuilder topBuilder(2.0f, 100.0f, 10, 400.0f, TopLayer, cutfunc);
+    MicroTrackBuilder topBuilder(2.0f, 100.0f, 10, 400.0f, TopLayer, cutfunc);//default: 2.0f, 100.0f, 10, 400.0f
     std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud);
     float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
-    mergeTracksRecursive(topTracks, topCenterZ, 2.0f, 0.02f);
+    // mergeTracksRecursive(topTracks, topCenterZ, 3.0f, 0.02f);//default: 3.0f, 0.02f;
+    mergeTracks2DDistanceIterative(topTracks, 3.0f); // 2D距離でのマージ
 
+    #ifdef FixedFit
+    Refit(topTracks, topsurfaces.second);
+    #endif
 
 
     MicroTrackBuilder bottomBuilder(2.0f, 100.0f, 10, 400.0f, BottomLayer, cutfunc);
     std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud);
     float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
-    mergeTracksRecursive(bottomTracks, bottomCenterZ, 2.0f, 0.02f);
+    // mergeTracksRecursive(bottomTracks, bottomCenterZ, 3.0f, 0.02f);
+    mergeTracks2DDistanceIterative(bottomTracks, 3.0f); // 2D距離でのマージ
 
+
+    #ifdef FixedFit
+    Refit(bottomTracks, bottomSurfaces.first);
+    #endif
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;

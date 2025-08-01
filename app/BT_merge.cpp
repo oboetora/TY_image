@@ -6,17 +6,27 @@
 #include <sstream>
 #include <iomanip>  // std::setw, std::setfill
 
-int main() {
-    const std::string basePath = "G:/Scanning/D2023_M3_pl002_re_rescan/";
+int main(int argc, char* argv[]) {
+    //コマンドライン引数でフォルダ名を指定
+    if (argc < 2) {
+        std::cerr << "Usage: " << argv[0] << " <base_path>" << std::endl;
+        return 1;
+    }
+    const std::string basePath = argv[1];
+    if (basePath.back() != '/') {
+        std::cerr << "Error: Base path must end with a '/'" << std::endl;
+        return 1;
+    }
+
     const std::string treeName = "nt";  // あなたのTTree名に変更してください
-    const std::string outputFileName = basePath + "NewLib/bt_all.root";
+    const std::string outputFileName = basePath + "/bt_all.root";
 
     TChain chain(treeName.c_str());
 
     // 0 から 99 までのファイルを追加
     for (int i = 0; i <= 99; ++i) {
         std::ostringstream oss;
-        oss << basePath << i << "/NewLib/basetracks.root";
+        oss << basePath << "/" << i << "/baseTracks.root";
         std::string filepath = oss.str();
 
         chain.Add(filepath.c_str());

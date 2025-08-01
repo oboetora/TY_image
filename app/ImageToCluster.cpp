@@ -1,6 +1,6 @@
 #include "cxxopts.hpp"
 #include "utility.h"
-#include "ConfigIO.h"
+#include "Config.h"
 
 #include "Image/ImageND.h"
 #include "Image/RawIO.h"
@@ -116,7 +116,7 @@ int main(int argc, char* argv[]) {
     // 残りの処理
     // std::string inputDir = "/Basic_Preparation_ZSC/BGDIFF/";
 
-    float threshold = 7.0f / 255.0f;
+    float threshold = 5.0f / 255.0f;
 
     ImageND input(width, height, depth);
     loadImageAuto(inputDir, input, 8, true);

@@ -1,23 +1,40 @@
 @echo off
 setlocal enabledelayedexpansion
 
-set EXE=C:\Users\LEPP\src\TY_image\app\build\Release\MicroTrackToBaseTrack.exe
-set BASE=G:\Scanning\D2023_M3_pl002_re_rescan
-set START=0
-set END=99
+REM === 設定 ===
+set "EXE=C:\Users\LEPP\src\TY_image\app\build\Release\MicroTrackToBaseTrack.exe"
+set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
+set "START=0"
+set "END=99"
+
+set "CONDITION=2_2_20_FixedFit_2DMerge"
+
+echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set INPUT=%BASE%\%%i\NewLib
-    set OUTPUT=%BASE%\%%i\NewLib
+    set "INPUT=!BASE!\Tracking_!CONDITION!\MicroTrack\%%i"
+    set "OUTPUT=!BASE!\Tracking_!CONDITION!\BaseTrack\%%i"
 
+    REM 出力フォルダを作成（存在しなければ）
+    if not exist "!OUTPUT!" (
+        mkdir "!OUTPUT!"
+    )
+
+    echo.
     echo [INFO] Processing folder: %%i
     "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --save-config
 
     if ERRORLEVEL 1 (
         echo [ERROR] Process failed at folder %%i
-        REM 必要に応じて exit /b 1
+        REM エラーで中断したい場合は以下を有効化:
+        REM exit /b 1
+    ) else (
+        echo [INFO] Completed folder: %%i
     )
 )
 
+"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!\Tracking_!CONDITION!\BaseTrack/"
+
+echo.
 echo [INFO] All done.
 pause

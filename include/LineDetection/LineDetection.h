@@ -101,7 +101,7 @@ inline std::vector<std::vector<point>> LineDetection(
                     inlier_indices.push_back(static_cast<int>(k));
                 }
             }
-
+            
             if (inlier_points.size() >= minInliers) {
                 detectedLines.push_back(inlier_points);
                 for (int inlier_index : inlier_indices) {
@@ -112,6 +112,70 @@ inline std::vector<std::vector<point>> LineDetection(
     }
     return detectedLines;
 }
+
+//基本はLineDetectionと同じ。一つの点に対し、最も多くの点を含む直線を検出する
+inline std::vector<std::vector<point>> LineDetection_ranking(
+    const PointCloud& cloud,
+    float cylinderRadius,
+    float cylinderHeight, // 無視される
+    int minInliers,
+    float voxelSize,      // 無視される（必要なら later で）
+    LineCandidateCut cutFunc = nullptr
+) {
+    std::vector<std::vector<point>> detectedLines;
+    std::vector<bool> excluded_indices(cloud.getSize(), false);
+
+    const auto& points = cloud.getPoints();
+    const size_t N = points.size();
+
+    for (size_t i = 0; i < N; ++i) {
+        if (excluded_indices[i]) continue;
+
+        int best_index = -1;
+        int max_inliers = 0;
+        std::vector<int> best_inlier_indices;
+
+        for (size_t j = i + 1; j < N; ++j) {
+            if (excluded_indices[j]) continue;
+
+            const point& p1 = points[i];
+            const point& p2 = points[j];
+
+            if (cutFunc && !cutFunc(p1, p2)) continue;
+
+            point origin = p1;
+            point direction = normalize(subtract(p2, p1));
+
+            std::vector<int> inlier_indices;
+            for (size_t k = 0; k < N; ++k) {
+                if (excluded_indices[k]) continue;
+                if (isPointInsideCylinder(points[k], origin, direction, cylinderRadius)) {
+                    inlier_indices.push_back(static_cast<int>(k));
+                }
+            }
+
+            if (inlier_indices.size() >= static_cast<size_t>(minInliers) &&
+                inlier_indices.size() > static_cast<size_t>(max_inliers)) {
+                max_inliers = static_cast<int>(inlier_indices.size());
+                best_index = static_cast<int>(j);
+                best_inlier_indices = std::move(inlier_indices);
+            }
+        }
+
+        if (best_index != -1) {
+            std::vector<point> inlier_points;
+            inlier_points.reserve(best_inlier_indices.size());
+            for (int idx : best_inlier_indices) {
+                inlier_points.push_back(points[idx]);
+                excluded_indices[idx] = true;
+            }
+            detectedLines.push_back(std::move(inlier_points));
+        }
+    }
+
+    return detectedLines;
+}
+
 
 inline std::unordered_map<std::string, std::vector<int>> createGrid(const PointCloud& cloud, float gridSize) {
     std::unordered_map<std::string, std::vector<int>> grid;
