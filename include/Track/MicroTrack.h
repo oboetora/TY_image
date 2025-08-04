@@ -76,15 +76,19 @@ public:
     void setCutFunc(LineCandidateCut cut) { cutFunc = cut; }
 
     std::vector<MicroTrack> build(const PointCloud& cloud) const;
+    std::vector<MicroTrack> build_LinearFit(const PointCloud& cloud) const;
     std::vector<MicroTrack> build_FixedFit(const PointCloud& cloud, float borderz) const;
-
 };
 
 bool Refit(std::vector<MicroTrack>& tracks, float borderz = 0.0f);
 
 
+
+    
+
 float calcDistance(const MicroTrack& tr1, const MicroTrack& tr2, float centerofbase);
 float calcAngle(const MicroTrack& tr1, const MicroTrack& tr2);
+bool merge(std::string algorithm, std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh);
 MicroTrack mergeTracks(const MicroTrack& tr1, const MicroTrack& tr2);
 bool mergeTracksRecursive(std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh, int recursionLevel = 0);
 bool mergeTracks2DDistance(std::vector<MicroTrack>& input_tracks, double d_thresh);

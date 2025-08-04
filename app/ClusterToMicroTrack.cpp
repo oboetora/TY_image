@@ -58,6 +58,8 @@ int main(int argc, char* argv[]) {
         ("bottom-voxel-size", "Bottom layer: voxel size", cxxopts::value<float>()->default_value("400.0"))
         ("merge-distance", "Track merge: distance threshold", cxxopts::value<float>()->default_value("3.0"))
         ("merge-angle", "Track merge: angle threshold", cxxopts::value<float>()->default_value("0.02"))
+        ("merge-algorithm", "MicroTrack merging algorithm definition", cxxopts::value<std::string>()->default_value("nonmerge"));
+        ("build-algorithm", "MicroTrack builder algorithm definition", cxxopts::value<std::string>()->default_value("build"));
         ("h,help", "Show help");
 
     auto result = options.parse(argc, argv);
@@ -216,11 +218,13 @@ int main(int argc, char* argv[]) {
     std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud);
     float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
     mergeTracksRecursive(topTracks, topCenterZ, mergeDistThreshold, mergeAngleThreshold);
+    mergeTracks2DDistance(topTracks, mergeDistThreshold);
 
     MicroTrackBuilder bottomBuilder(bottom_radius, bottom_height, bottom_minInliers, bottom_voxelSize, BottomLayer, cutfunc);
     std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud);
     float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
     mergeTracksRecursive(bottomTracks, bottomCenterZ, mergeDistThreshold, mergeAngleThreshold);
+    mergeTracks2DDistance(bottomTracks, mergeDistThreshold);
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;

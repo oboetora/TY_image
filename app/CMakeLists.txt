@@ -66,6 +66,17 @@ set(BASETRACK_SOURCES
     ../src/BaseTrack.cpp
 )
 
+set(ALGORITHM_SOURCES
+    ../src/AlgorithmList.cpp
+)
+
+set(LINEDETECTION_SOURCES
+    ../src/LineDetection.cpp
+)
+
+add_library(AlgorithmListLib STATIC ${ALGORITHM_SOURCES})
+add_library(LineDetectionLib STATIC ${LINEDETECTION_SOURCES})
+
 # ライブラリ作成
 add_library(ImageLib STATIC ${IMAGELIB_SOURCES})
 add_library(ClusterLib STATIC ${CLUSTERLIB_SOURCES})
@@ -92,6 +103,8 @@ foreach(TARGET ${EXECUTABLES})
         PCLLib
         MicroTrackLib
         BaseTrackLib
+        AlgorithmListLib
+        LineDetectionLib
         ${ROOT_LIBS}
     )
     if (OpenMP_FOUND)

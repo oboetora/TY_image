@@ -8,6 +8,9 @@
 #include <cmath>
 #include <limits> // NaN, Inf チェック用
 
+#include "AlgorithmList.h"
+
+
 
 std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
     std::vector<std::vector<point>> lines = LineDetection_ranking(
@@ -44,6 +47,44 @@ std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const 
 
     return microTracks;
 }
+
+std::vector< MicroTrack> MicroTrackBuilder::build_LinearFit(const PointCloud& cloud) const {
+
+    std::vector<std::vector<point>> lines = LineDetection_ranking(
+        cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
+    );
+    std::vector<MicroTrack> microTracks;
+
+
+    for (const auto& line : lines) {
+        if (line.size() < 2) continue;
+            #ifdef LinearFit 
+            Track track = linearFit(line);
+            #elif WeightedLinearFit
+            Track track = weightedLinearFit(line);
+            #else
+            std::cout << "Warning: No linear fit method defined. Using default linear fit." << std::endl;
+            Track track = linearFit(line);
+            #endif
+
+        
+        MicroTrack microTrack(track.getPoint1(), track.getPoint2());
+        microTrack.setLayerID(LayerID);
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2)
+        && (microTrack.getPoint1().x != 0 && microTrack.getPoint1().y != 0)
+        && (microTrack.getPoint2().x != 0 && microTrack.getPoint2().y != 0 && microTrack.getPoint2().z != 0);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        microTracks.push_back(microTrack);
+    }
+
+
+    return microTracks;
+}
+
 
 std::vector<MicroTrack> MicroTrackBuilder::build_FixedFit(const PointCloud& cloud, float borderz) const {
     std::vector<std::vector<point>> lines = LineDetection(
@@ -379,6 +420,25 @@ MicroTrack mergeTracks(const MicroTrack& tr1, const MicroTrack& tr2) {
 
     return newTrack;
 }
+
+
+bool merge(std::string algorithm, std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh){
+    
+    if(algorithm == mergeAlgorithms[0]){
+        return mergeTracksRecursive(input_tracks, centerofbase, d_thresh, th_thresh);
+    }else if(algorithm == mergeAlgorithms[1]){
+        return mergeTracks2DDistanceIterative(input_tracks, d_thresh);
+    }else{
+        std::cerr << "Algorithm " << algorithm << " is not implemented!!" << std::endl;
+        std::cout << "Possible algorithms are..." << std::endl;
+        for(const auto &alg : mergeAlgorithms){
+            std::cout << alg << std::endl;
+        }
+        return false;
+    }
+}
+
+
 bool mergeTracksRecursive(std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh, int recursionLevel) {
 
     // std::cout << "Starting track merging (recursive), level = " << recursionLevel << std::endl;
