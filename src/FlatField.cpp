@@ -16,7 +16,7 @@
 bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, int npoints, int nfiles_per_point, int bit_depth, bool is_little_endian){
 
     const int size = width * height;
-    std::vector<double> point_average_brightness(npoints);// 各明るさの段階の画像全体の平均輝度
+    std::vector<double> point_average_brightness;// 各明るさの段階の画像全体の平均輝度
     point_average_brightness.reserve(npoints);
 
     std::vector<ImageND> point_average_images;// 各明るさの段階でノイズ除去後の平均画像
@@ -24,7 +24,7 @@ bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, in
 
     //明るさの段階npoints段階ループ
     for(int i=0;i<npoints;++i){
-        std::string dirname = fi_dir + "/point_" + std::to_string(i+1);
+        std::string dirname = fi_dir + "/point" + std::to_string(i+1);
         std::vector<ImageND> point_images;
         point_images.reserve(nfiles_per_point);
 
@@ -155,7 +155,7 @@ bool calc_cubic_ffc_params(const std::string& fi_dir, int width, int height, int
     gErrorIgnoreLevel = kWarning; // ROOTのエラーレベルを設定
 
     const int size = width * height;
-    std::vector<double> point_average_brightness(npoints); // 各明るさの段階の画像全体の平均輝度
+    std::vector<double> point_average_brightness; // 各明るさの段階の画像全体の平均輝度
     point_average_brightness.reserve(npoints);
 
     std::vector<ImageND> point_average_images; // 各明るさの段階でノイズ除去後の平均画像
@@ -169,7 +169,7 @@ bool calc_cubic_ffc_params(const std::string& fi_dir, int width, int height, int
         for (int j = 1; j <= nfiles_per_point; ++j) {
             std::string filename = dirname + "/frame_" + std::to_string(j) + ".raw";
             ImageND image(width, height, 1); // 2D画像として読み込み
-            if (!loadImageAuto(filename, image, bit_depth, is_little_endian)) {
+            if (loadImageAuto(filename, image, bit_depth, is_little_endian)) {
                 point_images.push_back(std::move(image));
             } else {
                 std::cerr << "Failed to load image: " << filename << std::endl;
@@ -271,8 +271,6 @@ ImageND apply_cubic_ffc(const ImageND& input_image,const std::string& param_dir)
         const size_t z_offset = z * slice_size;
 
         for(size_t i=0;i<slice_size;++i){
-            const size_t pixel_index = z_offset + i;
-
             const size_t pixel_index = z_offset + i;
             const size_t param_index = i;
 
