@@ -11,7 +11,7 @@ echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
     set "INPUT=!BASE!\Tracking\Cluster\%%i"
-    set "OUTPUT=!BASE!\Tracking_2_2_20_FixedFit_2DMerge\MicroTrack\%%i"
+    set "OUTPUT=!BASE!\Tracking_CofigTest\MicroTrack\%%i"
 
     REM 出力フォルダを作成（既に存在していてもOK）
     if not exist "!OUTPUT!" (

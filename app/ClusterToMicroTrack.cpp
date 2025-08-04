@@ -6,7 +6,7 @@
 #include "Cluster/Clustering.h"
 
 #include "SurfaceDetection/SurfaceDetection.h"
-#include "ClusterToPointCloud/ClusterToPointCloud.h"    
+#include "ClusterToPointCloud/ClusterToPointCloud.h"
 
 #include "PointCloud/PointCloud.h"
 
@@ -19,31 +19,45 @@
 #include <vector>
 #include <fstream>
 #include <string>
+#include <unordered_map>
+#include <limits> // 数値制限用
+#include <filesystem> // パス操作用
 
 #include "cxxopts.hpp"
 #include "utility.h"
 #include "Config.h"
 
-// #define LinearFit
-#define FixedFit
+#define WeightedLinearFit
+#define Inverse_Proportion_Weight
+
+
 
 int main(int argc, char* argv[]) {
-    // 初期設定
-    std::unordered_map<std::string, std::string> config;
     std::string defaultConfigFile = "config.txt";
 
-    // cxxopts
     cxxopts::Options options("ClusterToTrack", "Convert clusters to tracks with configuration");
 
     options.add_options()
         ("i,input", "Input directory", cxxopts::value<std::string>())
         ("o,output", "Output directory", cxxopts::value<std::string>())
-        ("depth", "Image depth", cxxopts::value<int>())
-        ("xpitch", "X pitch", cxxopts::value<float>())
-        ("ypitch", "Y pitch", cxxopts::value<float>())
-        ("zpitch", "Z pitch", cxxopts::value<float>())
+        ("depth", "Image depth", cxxopts::value<int>()->default_value("572"))
+        ("xpitch", "X pitch", cxxopts::value<float>()->default_value("0.27"))
+        ("ypitch", "Y pitch", cxxopts::value<float>()->default_value("0.27"))
+        ("zpitch", "Z pitch", cxxopts::value<float>()->default_value("0.70"))
         ("c,config", "Config file", cxxopts::value<std::string>()->default_value(defaultConfigFile))
+        ("bins, bins", "Number of bins for Surface detection", cxxopts::value<int>()->default_value("3200"))
+        ("surface-threshold", "Threshold of surface detection", cxxopts::value<int>()->default_value("3"))
         ("save-config", "Save configuration to file")
+        ("top-radius", "Top layer: cylinder radius", cxxopts::value<float>()->default_value("2.0"))
+        ("top-height", "Top layer: cylinder height", cxxopts::value<float>()->default_value("100.0"))
+        ("top-min-inliers", "Top layer: minimum inliers", cxxopts::value<int>()->default_value("10"))
+        ("top-voxel-size", "Top layer: voxel size", cxxopts::value<float>()->default_value("400.0"))
+        ("bottom-radius", "Bottom layer: cylinder radius", cxxopts::value<float>()->default_value("2.0"))
+        ("bottom-height", "Bottom layer: cylinder height", cxxopts::value<float>()->default_value("100.0"))
+        ("bottom-min-inliers", "Bottom layer: minimum inliers", cxxopts::value<int>()->default_value("10"))
+        ("bottom-voxel-size", "Bottom layer: voxel size", cxxopts::value<float>()->default_value("400.0"))
+        ("merge-distance", "Track merge: distance threshold", cxxopts::value<float>()->default_value("3.0"))
+        ("merge-angle", "Track merge: angle threshold", cxxopts::value<float>()->default_value("0.02"))
         ("h,help", "Show help");
 
     auto result = options.parse(argc, argv);
@@ -53,34 +67,65 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    // 設定ファイルの読み込み
     std::string configFile = result["config"].as<std::string>();
-    config = loadConfig(configFile);
+    std::unordered_map<std::string, std::string> config = loadConfig(configFile);
 
-    auto getOr = [&](const std::string& key, const std::string& def) -> std::string {
-        return config.count(key) ? config[key] : def;
-    };
+    // =========================================================================
+    // パラメータ定義とコマンドライン/設定ファイルからの読み込み (優先順位: コマンドライン > 設定ファイル > デフォルト)
+    // =========================================================================
 
-    // 初期化
-    std::string inputDir = getOr("input", "");
-    std::string outputDir = getOr("output", inputDir + "/NewLib");
-    int depth = std::stoi(getOr("depth", "572"));
-    float xpitch = std::stof(getOr("xpitch", "0.27"));
-    float ypitch = std::stof(getOr("ypitch", "0.27"));
-    float zpitch = std::stof(getOr("zpitch", "0.72"));
+    // 文字列パラメータ
+    std::string inputDir = getParameter<std::string>(result, config, "input", "");
+    std::string outputDir = getParameter<std::string>(result, config, "output", "");
 
-    // コマンドライン引数で上書き
-    if (result.count("input")) inputDir = result["input"].as<std::string>();
-    if (result.count("output")) outputDir = result["output"].as<std::string>();
-    if (result.count("depth")) depth = result["depth"].as<int>();
-    if (result.count("xpitch")) xpitch = result["xpitch"].as<float>();
-    if (result.count("ypitch")) ypitch = result["ypitch"].as<float>();
-    if (result.count("zpitch")) zpitch = result["zpitch"].as<float>();
+    // 数値パラメータ
+    int depth = getParameter<int>(result, config, "depth", 572);
+    float xpitch = getParameter<float>(result, config, "xpitch", 0.27f);
+    float ypitch = getParameter<float>(result, config, "ypitch", 0.27f);
+    float zpitch = getParameter<float>(result, config, "zpitch", 0.70f);
+
+    float top_radius = getParameter<float>(result, config, "top-radius", 2.0f);
+    float top_height = getParameter<float>(result, config, "top-height", 100.0f);
+    int top_minInliers = getParameter<int>(result, config, "top-min-inliers", 10);
+    float top_voxelSize = getParameter<float>(result, config, "top-voxel-size", 400.0f);
+
+    float bottom_radius = getParameter<float>(result, config, "bottom-radius", 2.0f);
+    float bottom_height = getParameter<float>(result, config, "bottom-height", 100.0f);
+    int bottom_minInliers = getParameter<int>(result, config, "bottom-min-inliers", 10);
+    float bottom_voxelSize = getParameter<float>(result, config, "bottom-voxel-size", 400.0f);
+
+    float mergeDistThreshold = getParameter<float>(result, config, "merge-distance", 3.0f);
+    float mergeAngleThreshold = getParameter<float>(result, config, "merge-angle", 0.02f);
+
+    int bins = getParameter<int>(result, config, "bins", 3200);
+    int surface_threshold = getParameter<int>(result, config, "surface-threshold", 3);
+
+    // =========================================================================
+    // パラメータの範囲チェック
+    // =========================================================================
+
+    if (top_radius < 0.0f || top_radius > std::numeric_limits<float>::max()) {
+        std::cerr << "[ERROR] Invalid top radius value." << std::endl;
+        return 1;
+    }
+
+    if (bottom_radius < 0.0f || bottom_radius > std::numeric_limits<float>::max()) {
+        std::cerr << "[ERROR] Invalid bottom radius value." << std::endl;
+        return 1;
+    }
+
+    // =========================================================================
+    // 出力ディレクトリの作成
+    // =========================================================================
 
     if (!makeDirectory(outputDir)) {
         std::cerr << "[ERROR] Failed to create output directory." << std::endl;
         return 1;
     }
+
+    // =========================================================================
+    // 設定の保存
+    // =========================================================================
 
     if (result.count("save-config")) {
         std::unordered_map<std::string, std::string> toSave = {
@@ -89,23 +134,44 @@ int main(int argc, char* argv[]) {
             {"depth", std::to_string(depth)},
             {"xpitch", std::to_string(xpitch)},
             {"ypitch", std::to_string(ypitch)},
-            {"zpitch", std::to_string(zpitch)}
+            {"zpitch", std::to_string(zpitch)},
+            {"top-radius", std::to_string(top_radius)},
+            {"top-height", std::to_string(top_height)},
+            {"top-min-inliers", std::to_string(top_minInliers)},
+            {"top-voxel-size", std::to_string(top_voxelSize)},
+            {"bottom-radius", std::to_string(bottom_radius)},
+            {"bottom-height", std::to_string(bottom_height)},
+            {"bottom-min-inliers", std::to_string(bottom_minInliers)},
+            {"bottom-voxel-size", std::to_string(bottom_voxelSize)},
+            {"merge-distance", std::to_string(mergeDistThreshold)},
+            {"merge-angle", std::to_string(mergeAngleThreshold)},
+            {"bins", std::to_string(bins)},
+            {"surface-threshold", std::to_string(surface_threshold)}
         };
         saveConfig(configFile, toSave);
         std::cout << "[INFO] Configuration saved to " << configFile << std::endl;
     }
+
+    // =========================================================================
+    // パラメータの表示
+    // =========================================================================
 
     std::cout << "[INFO] Input Dir  : " << inputDir << std::endl;
     std::cout << "[INFO] Output Dir : " << outputDir << std::endl;
     std::cout << "[INFO] Depth      : " << depth << std::endl;
     std::cout << "[INFO] Pitches    : " << xpitch << ", " << ypitch << ", " << zpitch << std::endl;
 
-    // === 以下元の処理 ===
-
+    // =========================================================================
+    // 以降の処理 (パラメータを使用)
+    // =========================================================================
 
     std::cout << "Loading clusters..." << std::endl;
-    std::vector<Cluster> topclusters = LoadClusters(inputDir + "\\top_clusters.clst");
-    std::vector<Cluster> bottomclusters = LoadClusters(inputDir + "\\bottom_clusters.clst");
+    std::filesystem::path topClustersPath = std::filesystem::path(inputDir) / "top_clusters.clst";
+    std::filesystem::path bottomClustersPath = std::filesystem::path(inputDir) / "bottom_clusters.clst";
+
+    std::vector<Cluster> topclusters = LoadClusters(topClustersPath.string());
+    std::vector<Cluster> bottomclusters = LoadClusters(bottomClustersPath.string());
+
     std::cout << std::endl;
 
     std::cout << "Translating clusters..." << std::endl;
@@ -115,18 +181,21 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "Detecting surfaces..." << std::endl;
-    std::pair<float, float> topsurfaces = SurfaceDetection(topclusters, depth, zpitch, 3200, 3,
-        outputDir + "\\top_surface.png", outputDir + "\\top_surface.root", SurfaceDetection_ClusterDistribution);
-    std::pair<float, float> bottomSurfaces = SurfaceDetection(bottomclusters, depth, zpitch, 3200, 3,
-        outputDir + "\\bottom_surface.png", outputDir + "\\bottom_surface.root", SurfaceDetection_ClusterDistribution);
+    std::filesystem::path topSurfacePngPath = std::filesystem::path(outputDir) / "top_surface.png";
+    std::filesystem::path topSurfaceRootPath = std::filesystem::path(outputDir) / "top_surface.root";
+    std::filesystem::path bottomSurfacePngPath = std::filesystem::path(outputDir) / "bottom_surface.png";
+    std::filesystem::path bottomSurfaceRootPath = std::filesystem::path(outputDir) / "bottom_surface.root";
+
+    auto topsurfaces = SurfaceDetection(topclusters, depth, zpitch, bins, surface_threshold,
+        topSurfacePngPath.string(), topSurfaceRootPath.string(), SurfaceDetection_ClusterDistribution);
+    auto bottomSurfaces = SurfaceDetection(bottomclusters, depth, zpitch, bins, surface_threshold,
+        bottomSurfacePngPath.string(), bottomSurfaceRootPath.string(), SurfaceDetection_ClusterDistribution);
 
     std::cout << "Top surfaces: " << topsurfaces.first << ", " << topsurfaces.second << std::endl;
     std::cout << "Bottom surfaces: " << bottomSurfaces.first << ", " << bottomSurfaces.second << std::endl;
-    std::cout << "Top layer thickness: " << (topsurfaces.second - topsurfaces.first) << " um" << std::endl;
-    std::cout << "Bottom layer thickness: " << (bottomSurfaces.second - bottomSurfaces.first) << " um" << std::endl;
 
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 20);//default: 2,2,30
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 20);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 
@@ -134,7 +203,6 @@ int main(int argc, char* argv[]) {
     std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
 
     std::cout << "Detecting MicroTracks..." << std::endl;
-
     LineCandidateCut cutfunc = [](const point& p1, const point& p2) {
         float dist = calcDistance(p1, p2);
         if (dist > 25.0f || dist < 3.0f) return false;
@@ -144,49 +212,51 @@ int main(int argc, char* argv[]) {
         return sqrt(tanX * tanX + tanY * tanY) < 0.2f;
     };
 
-    MicroTrackBuilder topBuilder(2.0f, 100.0f, 10, 400.0f, TopLayer, cutfunc);//default: 2.0f, 100.0f, 10, 400.0f
+    MicroTrackBuilder topBuilder(top_radius, top_height, top_minInliers, top_voxelSize, TopLayer, cutfunc);
     std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud);
     float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
-    // mergeTracksRecursive(topTracks, topCenterZ, 3.0f, 0.02f);//default: 3.0f, 0.02f;
-    mergeTracks2DDistanceIterative(topTracks, 3.0f); // 2D距離でのマージ
+    mergeTracksRecursive(topTracks, topCenterZ, mergeDistThreshold, mergeAngleThreshold);
 
-    #ifdef FixedFit
-    Refit(topTracks, topsurfaces.second);
-    #endif
-
-
-    MicroTrackBuilder bottomBuilder(2.0f, 100.0f, 10, 400.0f, BottomLayer, cutfunc);
+    MicroTrackBuilder bottomBuilder(bottom_radius, bottom_height, bottom_minInliers, bottom_voxelSize, BottomLayer, cutfunc);
     std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud);
     float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
-    // mergeTracksRecursive(bottomTracks, bottomCenterZ, 3.0f, 0.02f);
-    mergeTracks2DDistanceIterative(bottomTracks, 3.0f); // 2D距離でのマージ
-
-
-    #ifdef FixedFit
-    Refit(bottomTracks, bottomSurfaces.first);
-    #endif
+    mergeTracksRecursive(bottomTracks, bottomCenterZ, mergeDistThreshold, mergeAngleThreshold);
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
 
-    std::string topTrackFilename = outputDir + "\\topMT.root";
-    std::string bottomTrackFilename = outputDir + "\\bottomMT.root";
-    saveMicroTracks(topTracks, topTrackFilename);
-    saveMicroTracks(bottomTracks, bottomTrackFilename);
+    std::filesystem::path topTrackFilename = std::filesystem::path(outputDir) / "topMT.root";
+    std::filesystem::path bottomTrackFilename = std::filesystem::path(outputDir) / "bottomMT.root";
 
-    // 入力ディレクトリに保存（履歴用）
+    saveMicroTracks(topTracks, topTrackFilename.string());
+    saveMicroTracks(bottomTracks, bottomTrackFilename.string());
+
+    std::filesystem::path configOutputPath = std::filesystem::path(inputDir) / "config.txt";
+
     std::unordered_map<std::string, std::string> configOut = {
         {"input", inputDir},
         {"output", outputDir},
         {"depth", std::to_string(depth)},
         {"xpitch", std::to_string(xpitch)},
         {"ypitch", std::to_string(ypitch)},
-        {"zpitch", std::to_string(zpitch)}
+        {"zpitch", std::to_string(zpitch)},
+        {"top-radius", std::to_string(top_radius)},
+        {"top-height", std::to_string(top_height)},
+        {"top-min-inliers", std::to_string(top_minInliers)},
+        {"top-voxel-size", std::to_string(top_voxelSize)},
+        {"bottom-radius", std::to_string(bottom_radius)},
+        {"bottom-height", std::to_string(bottom_height)},
+        {"bottom-min-inliers", std::to_string(bottom_minInliers)},
+        {"bottom-voxel-size", std::to_string(bottom_voxelSize)},
+        {"merge-distance", std::to_string(mergeDistThreshold)},
+        {"merge-angle", std::to_string(mergeAngleThreshold)},
+        {"bins", std::to_string(bins)},
+        {"surface-threshold", std::to_string(surface_threshold)}
     };
-    saveConfig(inputDir + "/config.txt", configOut);
+    saveConfig(configOutputPath.string(), configOut);
 
-    // Surface情報を surfaces.txt に保存
-    std::ofstream surfaceFile(outputDir + "\\surfaces.txt");
+    std::filesystem::path surfaceFileOutputPath = std::filesystem::path(outputDir) / "surfaces.txt";
+    std::ofstream surfaceFile(surfaceFileOutputPath.string());
     if (surfaceFile.is_open()) {
         surfaceFile << "# Surface detection results (unit: um)\n";
         surfaceFile << "TopSurfaceMin: " << topsurfaces.first << "\n";

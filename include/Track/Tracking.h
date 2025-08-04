@@ -8,6 +8,7 @@
 #include <numeric>
 #include <algorithm>
 
+
 inline Track linearFit(const std::vector<point>& points) {
     Track output;
     if (points.size() < 2) {
@@ -112,6 +113,69 @@ inline Track linearFitFixedPoint(const std::vector<point>& points, const point& 
     p2.y = y0 + tanY * (p2.z - z0);
 
     output.createTrackFromPoints(p1, p2);
+    return output;
+}
+
+inline bool giveWeight(std::vector<point>& p, float sandard_depth = 0.0f) {
+    //ルールに基づいて重みを計算し、point.valueに格納する
+    //計算方法をプリプロセッサで切り替える
+    
+    //基準点のZ座標から離れるほど重みを小さくする
+    #ifdef Inverse_Proportion_Weight
+    for (int i = 0;i < p.size(); i++){
+        p[i].value = 1.0f / (1.0f + std::abs(p[i].z - sandard_depth));
+    }
+    return true;
+    #endif
+}
+
+//重み付き最小二乗法線形フィット
+inline Track linearFit_Weighted(const std::vector<point>& points) {
+    Track output;
+    if (points.size() < 2) {
+        return output;
+    }
+
+    float sumX = 0.0, sumY = 0.0, sumZ = 0.0;
+    float sumXZ = 0.0, sumYZ = 0.0, sumZ2 = 0.0;
+    float sumWeight = 0.0;
+    size_t n = points.size();
+
+    for (const auto& point : points) {
+        float x = point.x;
+        float y = point.y;
+        float z = point.z;
+        float weight = point.value; // 重みを取得
+        sumX += x * weight;
+        sumY += y * weight;
+        sumZ += z * weight;
+        sumXZ += x * z * weight;
+        sumYZ += y * z * weight;
+        sumZ2 += z * z * weight;
+        sumWeight += weight; // 重みの合計を計算
+    }   
+    float tanX, tanY, x0, y0;
+    float denom = sumWeight * sumZ2 - sumZ * sumZ;
+    if (denom == 0) {
+        tanX = 0.0f;
+        tanY = 0.0f;
+        x0 = 0.0f;
+        y0 = 0.0f;
+    }
+    else {
+        tanX = (sumWeight * sumXZ - sumX * sumZ) / denom;
+        tanY = (sumWeight * sumYZ - sumY * sumZ) / denom;
+        x0 = (sumX - tanX * sumZ) / sumWeight;
+        y0 = (sumY - tanY * sumZ) / sumWeight;
+    }
+    float z1 = 100;
+    float x1 = x0 + tanX * z1;
+    float y1 = y0 + tanY * z1;
+    point p1 = {0, x0, y0, 0, 0};
+    point p2 = {1, x1, y1, z1, 0};
+    output.createTrackFromPoints(p1, p2);
+        
+
     return output;
 }
 

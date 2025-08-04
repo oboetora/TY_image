@@ -18,7 +18,15 @@ std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const 
 
     for (const auto& line : lines) {
         if (line.size() < 2) continue;
-        Track track = linearFit(line);
+            #ifdef LinearFit 
+            Track track = linearFit(line);
+            #elif WeightedLinearFit
+            Track track = weightedLinearFit(line);
+            #else
+            std::cout << "Warning: No linear fit method defined. Using default linear fit." << std::endl;
+            Track track = linearFit(line);
+            #endif
+
         
         MicroTrack microTrack(track.getPoint1(), track.getPoint2());
         microTrack.setLayerID(LayerID);

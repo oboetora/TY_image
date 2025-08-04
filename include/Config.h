@@ -32,3 +32,29 @@ inline void saveConfig(const std::string& filename, const std::unordered_map<std
         file << key << " = " << value << "\n";
     }
 }
+
+// ヘルパー関数: コマンドライン引数、設定ファイル、デフォルト値からパラメータを取得
+template <typename T>
+inline T getParameter(const cxxopts::ParseResult& result, const std::unordered_map<std::string, std::string>& config, const std::string& key, T defaultValue) {
+    if (result.count(key)) {
+        return result[key].as<T>();
+    }
+    if (config.count(key)) {
+        try {
+            if constexpr (std::is_same_v<T, std::string>) {
+                return config.at(key);
+            } else {
+                // 数値型の場合は変換
+                if constexpr (std::is_same_v<T, int>) {
+                    return std::stoi(config.at(key));
+                } else {
+                    return std::stof(config.at(key));
+                }
+            }
+        } catch (const std::invalid_argument& e) {
+            std::cerr << "[WARNING] Invalid value for " << key << " in config file. Using default: " << defaultValue << std::endl;
+            return defaultValue;
+        }
+    }
+    return defaultValue;
+}

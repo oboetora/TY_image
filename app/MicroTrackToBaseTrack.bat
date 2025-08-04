@@ -7,7 +7,7 @@ set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
 set "START=0"
 set "END=99"
 
-set "CONDITION=2_2_20_FixedFit_2DMerge"
+set "CONDITION=2_2_20_WeightedFit_Inverse_Z_Weight_2DMerge"
 
 echo [INFO] Starting processing from %START% to %END%...
 
