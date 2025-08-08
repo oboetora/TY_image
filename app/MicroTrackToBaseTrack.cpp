@@ -121,6 +121,8 @@ int main(int argc, char* argv[]) {
     float topThickness = surfaces["TopLayerThickness"];
     float bottomThickness = surfaces["BottomLayerThickness"];
 
+    std::cout << topMin << " " << topMax << " " << bottomMin << " " << bottomMax << std::endl;
+
     std::cout << "[INFO] Read from file:\n";
     std::cout << "  Top surface: " << topMin << " - " << topMax << " (" << topThickness << " um)\n";
     std::cout << "  Bottom surface: " << bottomMin << " - " << bottomMax << " (" << bottomThickness << " um)\n";
@@ -132,11 +134,19 @@ int main(int argc, char* argv[]) {
     float topBorder = topMax;
     float bottomBorder = bottomMin;
     float baseThickness = bottomBorder - topBorder;
+
+    float topthick = std::fabs(topMin - topMax);
+    float bottomthick = std::fabs(bottomMin - bottomMax);
+
     std::cout << "[INFO] Base thickness: " << baseThickness << " um" << std::endl;
+
+    //再フィット
+    // Refit(loadedTopTracks, topBorder);
+    // Refit(loadedBottomTracks, bottomBorder);
 
     YoshimotoParams params;
     BaseTrackBuilder builder(5, params, 0.0f);
-    baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder);
+    baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder, topthick, bottomthick);
     std::cout << "Base tracks size: " << baseTracks.size() << std::endl;
 
     // ベーストラックを保存

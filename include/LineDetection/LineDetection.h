@@ -58,6 +58,20 @@ std::vector<Line> LineDetection_hash(
     LineCandidateCut cutFunc = nullptr
 );
 
+std::vector<Line> LineDetection_cluster(
+    const PointCloud& cloud,
+    int minInliers,
+    LineCandidateCut cutFunc = nullptr
+);
+
+std::vector<Line> LineDetection_chain(
+    const PointCloud& cloud,
+    float sphereRadius,
+    int minInliers,
+    float angleThreshold = M_PI/4.0f,
+    LineCandidateCut cutFunc = nullptr
+);
+
 std::vector<Line> LineDetection(
     std::string algorithm,
     const PointCloud& cloud,

@@ -2,11 +2,15 @@
 #define MicroTrack_H
 
 #include "utility.h"
+#include "AlgorithmList.h"
+
 #include "Cluster/Cluster.h"
 #include "PointCloud/PointCloud.h"
 #include "LineDetection/LineDetection.h"
 #include "Track/Track.h"
 #include "Track/Tracking.h"
+
+
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -75,7 +79,7 @@ public:
     int getLayerID() const { return LayerID; }
     void setCutFunc(LineCandidateCut cut) { cutFunc = cut; }
 
-    std::vector<MicroTrack> build(const PointCloud& cloud) const;
+    std::vector<MicroTrack> build(const PointCloud& cloud, std::string LineDetectionAlgorithm, std::string FitAlgorithm) const;
     std::vector<MicroTrack> build_LinearFit(const PointCloud& cloud) const;
     std::vector<MicroTrack> build_FixedFit(const PointCloud& cloud, float borderz) const;
 };
@@ -92,7 +96,8 @@ bool merge(std::string algorithm, std::vector<MicroTrack>& input_tracks, double 
 MicroTrack mergeTracks(const MicroTrack& tr1, const MicroTrack& tr2);
 bool mergeTracksRecursive(std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh, int recursionLevel = 0);
 bool mergeTracks2DDistance(std::vector<MicroTrack>& input_tracks, double d_thresh);
-bool mergeTracks2DDistanceIterative(std::vector<MicroTrack>& input_tracks, double d_thresh) ;
+bool mergeTracks2DDistanceIterative(std::vector<MicroTrack>& input_tracks, double d_thresh);
+bool mergeTracksConnection(std::vector<MicroTrack> &input_tracks, double d_thresh);
 #endif // MicroTrack_H
 
 

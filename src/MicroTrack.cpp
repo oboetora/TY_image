@@ -12,25 +12,18 @@
 
 
 
-std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const {
-    std::vector<std::vector<point>> lines = LineDetection_ranking(
-        cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
+std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud, std::string LineDetectionAlgorithm, std::string FitAlgorithm) const {
+    std::vector<std::vector<point>> lines = LineDetection(
+        LineDetectionAlgorithm, cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
     );
     std::vector<MicroTrack> microTracks;
 
 
     for (const auto& line : lines) {
         if (line.size() < 2) continue;
-            #ifdef LinearFit 
-            Track track = linearFit(line);
-            #elif WeightedLinearFit
-            Track track = weightedLinearFit(line);
-            #else
-            std::cout << "Warning: No linear fit method defined. Using default linear fit." << std::endl;
-            Track track = linearFit(line);
-            #endif
 
-        
+        Track track = Fit(FitAlgorithm, line);
+
         MicroTrack microTrack(track.getPoint1(), track.getPoint2());
         microTrack.setLayerID(LayerID);
         microTrack.points = line;
@@ -43,8 +36,6 @@ std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud) const 
         }
         microTracks.push_back(microTrack);
     }
-
-
     return microTracks;
 }
 
@@ -423,11 +414,17 @@ MicroTrack mergeTracks(const MicroTrack& tr1, const MicroTrack& tr2) {
 
 
 bool merge(std::string algorithm, std::vector<MicroTrack>& input_tracks, double centerofbase, double d_thresh, double th_thresh){
-    
     if(algorithm == mergeAlgorithms[0]){
-        return mergeTracksRecursive(input_tracks, centerofbase, d_thresh, th_thresh);
+        std::cout << "No merge algorithm will be done" << std::endl;
+        return true;
+
     }else if(algorithm == mergeAlgorithms[1]){
+        return mergeTracksRecursive(input_tracks, centerofbase, d_thresh, th_thresh);
+
+    }else if(algorithm == mergeAlgorithms[2]){
         return mergeTracks2DDistanceIterative(input_tracks, d_thresh);
+    }else if(algorithm == mergeAlgorithms[3]){
+        return mergeTracksConnection(input_tracks, d_thresh);
     }else{
         std::cerr << "Algorithm " << algorithm << " is not implemented!!" << std::endl;
         std::cout << "Possible algorithms are..." << std::endl;
@@ -670,5 +667,85 @@ bool mergeTracks2DDistance(std::vector<MicroTrack>& input_tracks, double d_thres
     else {
         std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
     }
+    return true;
+}
+
+bool mergeTracksConnection(std::vector<MicroTrack> &input_tracks, double d_thresh){
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        std::vector<bool> isValid(input_tracks.size(), true);
+
+        for (size_t i = 0; i < input_tracks.size(); ++i) {
+            if (!isValid[i]) continue;
+
+            for (size_t j = i + 1; j < input_tracks.size(); ++j) {
+                if (!isValid[j]) continue;
+
+                const auto& pts1 = input_tracks[i].getPoints();
+                const auto& pts2 = input_tracks[j].getPoints();
+
+                bool hasCommonZ = false;
+                for (const auto& pt1 : pts1) {
+                    for (const auto& pt2 : pts2) {
+                        if (std::abs(pt1.z - pt2.z) < 1e-6) {
+                            hasCommonZ = true;
+                            goto Z_DONE;
+                        }
+                    }
+                }
+                Z_DONE:
+
+                if (hasCommonZ) continue;
+
+                float minz1 = std::numeric_limits<float>::max(), maxz1 = std::numeric_limits<float>::lowest();
+                int minz1ID = 0, maxz1ID;
+                float minz2 = std::numeric_limits<float>::max(), maxz2 = std::numeric_limits<float>::lowest();
+                int minz2ID = 0, maxz2ID;
+
+                for (int id = 0;id < pts1.size();id++) {
+                    if (pts1[id].z < minz1) {
+                        minz1 = pts1[id].z;
+                        minz1ID = id;
+                    }
+                    if (pts1[id].z > maxz1) {
+                        maxz1 = pts1[id].z;
+                        maxz1ID = id;
+                    }
+                }
+                for (int id = 0;id < pts2.size();id++) {
+                    if (pts2[id].z < minz2) {
+                        minz2 = pts2[id].z;
+                        minz2ID = id;
+                    }
+                    if (pts2[id].z > maxz2) {
+                        maxz2 = pts2[id].z;
+                        maxz2ID = id;
+                    }
+                }
+                float D = std::min(calcDistance(pts1[maxz1ID], pts2[minz2ID]), calcDistance(pts1[minz1ID], pts2[maxz2ID]));
+
+                if (D < d_thresh) {
+                    std::cout << "hit" << std::endl;
+                    MicroTrack merged_track = mergeTracks(input_tracks[i], input_tracks[j]);
+                    isValid[i] = false;
+                    isValid[j] = false;
+                    input_tracks.push_back(merged_track);
+                    merged = true;
+                    break;
+                }
+            }
+            if (merged) break;
+        }
+
+        // 有効なtrackだけ残す
+        std::vector<MicroTrack> newTracks;
+        for (size_t k = 0; k < input_tracks.size(); ++k) {
+            if (isValid[k]) newTracks.push_back(input_tracks[k]);
+        }
+        input_tracks = std::move(newTracks);
+    }
+
+    std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
     return true;
 }

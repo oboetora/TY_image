@@ -86,7 +86,7 @@ add_library(MicroTrackLib STATIC ${MICROTRACK_SOURCES})
 add_library(BaseTrackLib STATIC ${BASETRACK_SOURCES})
 
 # テスト実行ファイルを作成
-add_executable(Tracking_MT ../Tracking_MT.cpp)
+# add_executable(Tracking_MT ../Tracking_MT.cpp)
 add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
 add_executable(ImageToCluster ../ImageToCluster.cpp)
 add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
@@ -94,7 +94,7 @@ add_executable(BT_merge ../BT_merge.cpp)
 add_executable(BTRanking ../BTRanking.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES Tracking_MT ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BTRanking)
+set(EXECUTABLES ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BTRanking)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib

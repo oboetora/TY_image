@@ -16,25 +16,28 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
     const std::vector<MicroTrack>& topTrack,
     const std::vector<MicroTrack>& bottomTrack,
     float topborder,
-    float bottomborder
+    float bottomborder,
+    float topthickness,
+    float bottomthickness
 ) const {
     std::vector<BaseTrack> baseTracks;
     std::cout << m_minimumPulseHeight << " " << topTrack.size() << " " << bottomTrack.size() << std::endl;
     
     float baseThickness = bottomborder - topborder;
-
+    float topemulator = topthickness;
+    float bottomemulator = bottomthickness;
     // Yoshimotoアルゴリズムに基づくペアリング
     for (const auto& topMT : topTrack) {
         point crosspointTop = topMT.getPointOnTrackByZ(topborder);
 
         // 回転パラメータ計算
-        float vx1 = topMT.getTx() * m_params.emu;
-        float vy1 = topMT.getTy() * m_params.emu;
+        float vx1 = topMT.getTx() * topemulator;
+        float vy1 = topMT.getTy() * topemulator;
         float rot = -std::atan2(vy1, vx1);
         float cosr = std::cos(rot);
         float sinr = std::sin(rot);
         float length = std::abs(vx1 * cosr - vy1 * sinr);
-
+        
         float tr1 = vx1 * cosr - vy1 * sinr;
         float tl1 = vx1 * sinr + vy1 * cosr;
 
@@ -46,8 +49,8 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
         for (const auto& bottomMT : bottomTrack) {
             point crosspointBottom = bottomMT.getPointOnTrackByZ(bottomborder);
 
-            float vx2 = bottomMT.getTx() * m_params.emu;
-            float vy2 = bottomMT.getTy() * m_params.emu;
+            float vx2 = bottomMT.getTx() * bottomemulator;
+            float vy2 = bottomMT.getTy() * bottomemulator;
 
             float tr2 = vx2 * cosr - vy2 * sinr;
             float tl2 = vx2 * sinr + vy2 * cosr;
@@ -82,6 +85,74 @@ std::vector<BaseTrack> BaseTrackBuilder::build(
     return baseTracks;
 }
 
+
+std::vector<BaseTrack> BaseTrackBuilder::build_bottombase(
+    const std::vector<MicroTrack>& topTrack,
+    const std::vector<MicroTrack>& bottomTrack,
+    float topborder,
+    float bottomborder
+) const {
+    std::vector<BaseTrack> baseTracks;
+    std::cout << m_minimumPulseHeight << " " << topTrack.size() << " " << bottomTrack.size() << std::endl;
+    
+    float baseThickness = bottomborder - topborder;
+
+    // Yoshimotoアルゴリズムに基づくペアリング
+    for (const auto& bottomMT : bottomTrack) {
+        point crosspointBottom = bottomMT.getPointOnTrackByZ(bottomborder);
+
+        float vx2 = bottomMT.getTx() * m_params.emu;
+        float vy2 = bottomMT.getTy() * m_params.emu;
+        float rot = -std::atan2(vy2, vx2); // ← bottomベースに回転
+        float cosr = std::cos(rot);
+        float sinr = std::sin(rot);
+        float length = std::abs(vx2 * cosr - vy2 * sinr); // ← bottomベースで距離
+
+        float tr2 = vx2 * cosr - vy2 * sinr;
+        float tl2 = vx2 * sinr + vy2 * cosr;
+
+        float th_dcr = std::min(m_params.th_pos + length * m_params.rate_pos_radial, m_params.th_pos_radial_max);
+        float th_dcl = std::min(m_params.th_pos + length * m_params.rate_pos_lateral, m_params.th_pos_lateral_max);
+        float th_dtr = std::min(m_params.th_angle + length * m_params.rate_angle_radial, m_params.th_angle_radial_max);
+        float th_dtl = std::min(m_params.th_angle + length * m_params.rate_angle_lateral, m_params.th_angle_lateral_max);
+
+        for (const auto& topMT : topTrack) {
+            point crosspointTop = topMT.getPointOnTrackByZ(topborder);
+
+            float vx1 = topMT.getTx() * m_params.emu;
+            float vy1 = topMT.getTy() * m_params.emu;
+
+            float tr1 = vx1 * cosr - vy1 * sinr;
+            float tl1 = vx1 * sinr + vy1 * cosr;
+
+            // crosspointの比較（bottom基準）
+            float dcr_top = (crosspointTop.x - crosspointBottom.x) * cosr - (crosspointTop.y - crosspointBottom.y) * sinr;
+            float dcl_top = (crosspointTop.x - crosspointBottom.x) * sinr + (crosspointTop.y - crosspointBottom.y) * cosr;
+
+            point crosspointBottom_top = bottomMT.getPointOnTrackByZ(topborder);
+            point crosspointTop_top = topMT.getPointOnTrackByZ(topborder);
+
+            float dcr_bottom = (crosspointTop_top.x - crosspointBottom_top.x) * cosr - (crosspointTop_top.y - crosspointBottom_top.y) * sinr;
+            float dcl_bottom = (crosspointTop_top.x - crosspointBottom_top.x) * sinr + (crosspointTop_top.y - crosspointBottom_top.y) * cosr;
+
+            bool passed =
+                ((std::abs(dcr_top) <= th_dcr && std::abs(dcl_top) <= th_dcl &&
+                std::abs(tr1 - tr2) <= th_dtr && std::abs(tl1 - tl2) <= th_dtl) ||
+                (std::abs(dcr_bottom) <= th_dcr && std::abs(dcl_bottom) <= th_dcl &&
+                std::abs(tr1 - tr2) <= th_dtr && std::abs(tl1 - tl2) <= th_dtl)) &&
+                (topMT.getPoints().size() + bottomMT.getPoints().size() > m_minimumPulseHeight);
+
+            if (passed) {
+                point p1 = topMT.getPointOnTrackByZ(topborder);
+                point p2 = bottomMT.getPointOnTrackByZ(bottomborder);
+                BaseTrack baseTrack(topMT, bottomMT, p1, p2);
+                baseTracks.push_back(baseTrack);
+            }
+        }
+    }
+
+    return baseTracks;
+}
 
 
 void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename) {

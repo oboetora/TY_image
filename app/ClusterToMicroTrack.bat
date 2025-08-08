@@ -11,7 +11,7 @@ echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
     set "INPUT=!BASE!\Tracking\Cluster\%%i"
-    set "OUTPUT=!BASE!\Tracking_CofigTest\MicroTrack\%%i"
+    set "OUTPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\MicroTrack\%%i"
 
     REM 出力フォルダを作成（既に存在していてもOK）
     if not exist "!OUTPUT!" (
@@ -20,7 +20,7 @@ for /L %%i in (%START%,1,%END%) do (
 
     echo.
     echo [INFO] Processing folder: %%i
-    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --depth 572 --xpitch 0.27 --ypitch 0.27 --zpitch 0.70 --save-config /F 100000
+    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --depth 572 --xpitch 0.27 --ypitch 0.27 --zpitch 0.70 --save-config --line-algorithm "chain" --fit-algorithm "Linear" --merge-algorithm "2Ddistance"
 
     if ERRORLEVEL 1 (
         echo [ERROR] Process failed at folder %%i

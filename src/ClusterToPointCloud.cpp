@@ -19,6 +19,7 @@ PointCloud ClusterToPointCloud::convertToPointCloudByCentroid(const std::vector<
 
 PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::vector<Cluster>& clusters) {
     PointCloud pointCloud;
+    int clusterID = 0;
     for (const auto& cluster : clusters) {
         if(cluster.getWidth() < minimumclusterwidth ||
            cluster.getHeight() < minimumclusterheight ||
@@ -29,8 +30,10 @@ PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::v
         for (const auto& zCentroid : zCentroids) {
             // 座標変換
             point transformedZCentroid = transformVoxelToPhysical(zCentroid);
+            transformedZCentroid.id = clusterID;
             pointCloud.addPoint(transformedZCentroid);
         }
+        clusterID++;
     }
     return pointCloud;
 }

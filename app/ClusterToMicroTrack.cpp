@@ -27,8 +27,6 @@
 #include "utility.h"
 #include "Config.h"
 
-#define WeightedLinearFit
-#define Inverse_Proportion_Weight
 
 
 
@@ -36,6 +34,7 @@ int main(int argc, char* argv[]) {
     std::string defaultConfigFile = "config.txt";
 
     cxxopts::Options options("ClusterToTrack", "Convert clusters to tracks with configuration");
+    
 
     options.add_options()
         ("i,input", "Input directory", cxxopts::value<std::string>())
@@ -45,7 +44,7 @@ int main(int argc, char* argv[]) {
         ("ypitch", "Y pitch", cxxopts::value<float>()->default_value("0.27"))
         ("zpitch", "Z pitch", cxxopts::value<float>()->default_value("0.70"))
         ("c,config", "Config file", cxxopts::value<std::string>()->default_value(defaultConfigFile))
-        ("bins, bins", "Number of bins for Surface detection", cxxopts::value<int>()->default_value("3200"))
+        ("b,bins", "Number of bins for Surface detection", cxxopts::value<int>()->default_value("3200"))
         ("surface-threshold", "Threshold of surface detection", cxxopts::value<int>()->default_value("3"))
         ("save-config", "Save configuration to file")
         ("top-radius", "Top layer: cylinder radius", cxxopts::value<float>()->default_value("2.0"))
@@ -58,16 +57,21 @@ int main(int argc, char* argv[]) {
         ("bottom-voxel-size", "Bottom layer: voxel size", cxxopts::value<float>()->default_value("400.0"))
         ("merge-distance", "Track merge: distance threshold", cxxopts::value<float>()->default_value("3.0"))
         ("merge-angle", "Track merge: angle threshold", cxxopts::value<float>()->default_value("0.02"))
-        ("merge-algorithm", "MicroTrack merging algorithm definition", cxxopts::value<std::string>()->default_value("nonmerge"));
-        ("build-algorithm", "MicroTrack builder algorithm definition", cxxopts::value<std::string>()->default_value("build"));
+        ("line-algorithm", "Line detection algorithm definition", cxxopts::value<std::string>()->default_value("cylinder"))
+        ("merge-algorithm", "MicroTrack merging algorithm definition", cxxopts::value<std::string>()->default_value("nonmerge"))
+        ("fit-algorithm", "MicroTrack fit algorithm definition", cxxopts::value<std::string>()->default_value("Linear"))
         ("h,help", "Show help");
 
+    
+    
     auto result = options.parse(argc, argv);
+    
 
     if (result.count("help")) {
         std::cout << options.help() << std::endl;
         return 0;
     }
+    
 
     std::string configFile = result["config"].as<std::string>();
     std::unordered_map<std::string, std::string> config = loadConfig(configFile);
@@ -75,10 +79,12 @@ int main(int argc, char* argv[]) {
     // =========================================================================
     // パラメータ定義とコマンドライン/設定ファイルからの読み込み (優先順位: コマンドライン > 設定ファイル > デフォルト)
     // =========================================================================
+    
 
     // 文字列パラメータ
     std::string inputDir = getParameter<std::string>(result, config, "input", "");
     std::string outputDir = getParameter<std::string>(result, config, "output", "");
+    
 
     // 数値パラメータ
     int depth = getParameter<int>(result, config, "depth", 572);
@@ -101,6 +107,12 @@ int main(int argc, char* argv[]) {
 
     int bins = getParameter<int>(result, config, "bins", 3200);
     int surface_threshold = getParameter<int>(result, config, "surface-threshold", 3);
+
+    std::string line_algorithm = getParameter<std::string>(result, config, "line-algorithm", "cylinder");
+    std::string merge_algorithm = getParameter<std::string>(result, config, "merge-algorithm", "nonmerge");
+    std::string fit_algorithm = getParameter<std::string>(result, config, "fit-algorithm", "Linear");
+    
+
 
     // =========================================================================
     // パラメータの範囲チェック
@@ -167,6 +179,8 @@ int main(int argc, char* argv[]) {
     // 以降の処理 (パラメータを使用)
     // =========================================================================
 
+
+    //クラスターのロード
     std::cout << "Loading clusters..." << std::endl;
     std::filesystem::path topClustersPath = std::filesystem::path(inputDir) / "top_clusters.clst";
     std::filesystem::path bottomClustersPath = std::filesystem::path(inputDir) / "bottom_clusters.clst";
@@ -174,14 +188,16 @@ int main(int argc, char* argv[]) {
     std::vector<Cluster> topclusters = LoadClusters(topClustersPath.string());
     std::vector<Cluster> bottomclusters = LoadClusters(bottomClustersPath.string());
 
-    std::cout << std::endl;
 
+    //座標系の統一
     std::cout << "Translating clusters..." << std::endl;
     int offset = depth / 2.0;
     for (auto& cluster : bottomclusters) {
         cluster.translate(0, 0, offset);
     }
 
+
+    //表面検出
     std::cout << "Detecting surfaces..." << std::endl;
     std::filesystem::path topSurfacePngPath = std::filesystem::path(outputDir) / "top_surface.png";
     std::filesystem::path topSurfaceRootPath = std::filesystem::path(outputDir) / "top_surface.root";
@@ -196,6 +212,8 @@ int main(int argc, char* argv[]) {
     std::cout << "Top surfaces: " << topsurfaces.first << ", " << topsurfaces.second << std::endl;
     std::cout << "Bottom surfaces: " << bottomSurfaces.first << ", " << bottomSurfaces.second << std::endl;
 
+
+    //クラスターを点群にコンバート
     std::cout << "Converting clusters to point clouds..." << std::endl;
     ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 20);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
@@ -204,6 +222,8 @@ int main(int argc, char* argv[]) {
     std::cout << "Top point cloud size: " << topPointCloud.getSize() << std::endl;
     std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
 
+
+    //マイクロトラック検出
     std::cout << "Detecting MicroTracks..." << std::endl;
     LineCandidateCut cutfunc = [](const point& p1, const point& p2) {
         float dist = calcDistance(p1, p2);
@@ -214,29 +234,35 @@ int main(int argc, char* argv[]) {
         return sqrt(tanX * tanX + tanY * tanY) < 0.2f;
     };
 
+
     MicroTrackBuilder topBuilder(top_radius, top_height, top_minInliers, top_voxelSize, TopLayer, cutfunc);
-    std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud);
+    std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud, line_algorithm, fit_algorithm);
     float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
-    mergeTracksRecursive(topTracks, topCenterZ, mergeDistThreshold, mergeAngleThreshold);
-    mergeTracks2DDistance(topTracks, mergeDistThreshold);
 
     MicroTrackBuilder bottomBuilder(bottom_radius, bottom_height, bottom_minInliers, bottom_voxelSize, BottomLayer, cutfunc);
-    std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud);
+    std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud, line_algorithm, fit_algorithm);
     float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
-    mergeTracksRecursive(bottomTracks, bottomCenterZ, mergeDistThreshold, mergeAngleThreshold);
-    mergeTracks2DDistance(bottomTracks, mergeDistThreshold);
+
+
+    //検出したマイクロトラックを合成
+    merge(merge_algorithm, topTracks, topCenterZ, mergeDistThreshold, mergeAngleThreshold);
+
+    merge(merge_algorithm, bottomTracks, bottomCenterZ, mergeDistThreshold, mergeAngleThreshold);
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
 
+
+    //マイクロトラックの保存
     std::filesystem::path topTrackFilename = std::filesystem::path(outputDir) / "topMT.root";
     std::filesystem::path bottomTrackFilename = std::filesystem::path(outputDir) / "bottomMT.root";
 
     saveMicroTracks(topTracks, topTrackFilename.string());
     saveMicroTracks(bottomTracks, bottomTrackFilename.string());
 
-    std::filesystem::path configOutputPath = std::filesystem::path(inputDir) / "config.txt";
 
+    //コンフィグファイルの保存
+    std::filesystem::path configOutputPath = std::filesystem::path(outputDir) / "config.txt";
     std::unordered_map<std::string, std::string> configOut = {
         {"input", inputDir},
         {"output", outputDir},
@@ -259,6 +285,8 @@ int main(int argc, char* argv[]) {
     };
     saveConfig(configOutputPath.string(), configOut);
 
+
+    //表面情報の保存
     std::filesystem::path surfaceFileOutputPath = std::filesystem::path(outputDir) / "surfaces.txt";
     std::ofstream surfaceFile(surfaceFileOutputPath.string());
     if (surfaceFile.is_open()) {

@@ -12,8 +12,6 @@
 
 
 
-
-
 // 2点間の距離を計算する関数
 float calcDistance(const point& p1, const point& p2) {
     return sqrt(pow(p1.x - p2.x, 2) + pow(p1.y - p2.y, 2) + pow(p1.z - p2.z, 2));
@@ -293,6 +291,107 @@ std::vector<Line> LineDetection_hash(
     return detectedLines;
 }
 
+std::vector<Line> LineDetection_cluster(
+    const PointCloud& cloud,
+    int minInliers,
+    LineCandidateCut cutFunc
+){
+    std::vector<Line> detectedLines;
+
+    const auto& points = cloud.getPoints();
+    std::unordered_map<int, Line> clusters;
+
+    // クラスターIDごとに分類
+    for (const auto& pt : points) {
+        clusters[pt.id].push_back(pt);
+    }
+
+    for (auto& [clusterID, line] : clusters) {
+        if ((int)line.size() >= minInliers) {
+            detectedLines.push_back(line);
+        }
+    }
+
+    return detectedLines;
+}
+
+
+std::vector<Line> LineDetection_chain(
+    const PointCloud& cloud,
+    float sphereRadius,
+    int minInliers,
+    float angleThreshold, // 角度の閾値、とりあえずデフォルト45度
+    LineCandidateCut cutFunc
+) {
+    std::vector<Line> detectedLines;
+    std::vector<bool> excluded_indices(cloud.getSize(), false);
+    const auto& points = cloud.getPoints();
+    const size_t N = points.size();
+
+    for (size_t i = 0; i < N; ++i) {
+        if (excluded_indices[i]) continue;
+
+        Line current_line_points; // Line型に変更
+        std::vector<int> current_line_indices;
+        current_line_points.push_back(points[i]);//基準となる１点をまず追加
+        current_line_indices.push_back(static_cast<int>(i));
+        excluded_indices[i] = true;
+
+        int current_point_index = i;
+
+        while (true) {
+            int nearest_neighbor_index = -1;//基準点の最近傍となる点のインデックス
+            float min_distance = std::numeric_limits<float>::max();
+
+            for (size_t j = 0; j < N; ++j) {
+                if (excluded_indices[j]) continue;//追加済みならスキップ
+
+                float dist = calcDistance(points[current_point_index], points[j]);//基準点と探索対称点の距離を計算
+                if(current_line_points.size() < 3){
+                    if (dist <= sphereRadius && dist < min_distance) {
+                        min_distance = dist;
+                        nearest_neighbor_index = static_cast<int>(j);
+                    }
+                }else{
+                    point p0 = current_line_points[current_line_points.size() - 2];
+                    point p1 = points[current_point_index];//=current_line_points[current_line_points.size()-1]
+                    point p2 = points[j];
+                    point direction1 = Psub(p0, p1);
+                    point direction2 = Psub(p1, p2);
+                    float angle = Pangle(direction1, direction2);
+                    if(dist <= sphereRadius && dist < min_distance && angle <= angleThreshold){
+                        min_distance = dist;
+                        nearest_neighbor_index = static_cast<int>(j);
+                    }
+                }
+                
+            }
+
+            if (nearest_neighbor_index == -1) {
+                // 近傍点が見つからなかった
+                break;
+            }
+
+            current_line_points.push_back(points[nearest_neighbor_index]);
+            current_line_indices.push_back(nearest_neighbor_index);
+            excluded_indices[nearest_neighbor_index] = true;
+            current_point_index = nearest_neighbor_index;
+
+        }
+
+        if (current_line_points.size() >= static_cast<size_t>(minInliers)) {
+            detectedLines.push_back(current_line_points);
+        } else {
+            // 短い線分は除外。除外された点のフラグを戻す。
+            for (int idx : current_line_indices) {
+                excluded_indices[idx] = false;
+            }
+        }
+
+    }
+
+    return detectedLines;
+}
 
 
 std::vector<Line> LineDetection(
@@ -311,6 +410,10 @@ std::vector<Line> LineDetection(
         return LineDetection_ranking(cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc);
     }else if(algorithm == LineDetectionAlgorithms[2]){
         return LineDetection_hash(cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc);
+    }else if(algorithm == LineDetectionAlgorithms[3]){
+        return LineDetection_cluster(cloud, minInliers, cutFunc);
+    }else if(algorithm == LineDetectionAlgorithms[4]){
+        return LineDetection_chain(cloud, cylinderRadius, minInliers, M_PI/4.0f, cutFunc);
     }else{
         std::cerr << "Algorithm " << algorithm << " is not implemented!! Default algorithm (cylinder) will be selected" << std::endl;
         std::cout << "Possible algorithms are..." << std::endl;

@@ -3,6 +3,7 @@
 
 #include "Track/Track.h"
 #include "Cluster/Cluster.h"
+#include "AlgorithmList.h"
 
 #include <cmath>
 #include <numeric>
@@ -177,6 +178,22 @@ inline Track linearFit_Weighted(const std::vector<point>& points) {
         
 
     return output;
+}
+
+
+inline Track Fit(std::string algorithm, const std::vector<point>& points){
+    if(algorithm == FitAlgorithms[0]) {return linearFit(points);}
+    else if(algorithm == FitAlgorithms[1]) {return linearFit(points);}
+    else if(algorithm == FitAlgorithms[2]) {return linearFit_Weighted(points);}
+    else{
+        std::cerr << "Algorithm " << algorithm << " is not implemented!!" << std::endl;
+        std::cout << "Possible algorithms are..." << std::endl;
+        for(const auto &alg : FitAlgorithms){
+            std::cout << alg << std::endl;
+        }
+        Track dummy;
+        return dummy;
+    }
 }
 
 #endif // TRACKING_H

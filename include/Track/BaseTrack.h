@@ -56,7 +56,16 @@ public:
         const std::vector<MicroTrack>& topTrack,
         const std::vector<MicroTrack>& bottomTrack,
         float topborder,
-        float bottomborder
+        float bottomborder,
+        float topthick,
+        float bottomthick
+    ) const;
+
+    std::vector<BaseTrack> build_bottombase(
+    const std::vector<MicroTrack>& topTrack,
+    const std::vector<MicroTrack>& bottomTrack,
+    float topborder,
+    float bottomborder
     ) const;
 };
 

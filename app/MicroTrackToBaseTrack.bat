@@ -7,13 +7,13 @@ set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
 set "START=0"
 set "END=99"
 
-set "CONDITION=2_2_20_WeightedFit_Inverse_Z_Weight_2DMerge"
+set "CONDITION=chainLineDetection_anglechain_2Ddistance_LinearFit"
 
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
     set "INPUT=!BASE!\Tracking_!CONDITION!\MicroTrack\%%i"
-    set "OUTPUT=!BASE!\Tracking_!CONDITION!\BaseTrack\%%i"
+    set "OUTPUT=!BASE!\Tracking_!CONDITION!\BaseTrack_topbase_thicknesschanger\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (
@@ -33,7 +33,7 @@ for /L %%i in (%START%,1,%END%) do (
     )
 )
 
-"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!\Tracking_!CONDITION!\BaseTrack/"
+"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!\Tracking_!CONDITION!\BaseTrack_topbase_thicknesschanger/"
 
 echo.
 echo [INFO] All done.

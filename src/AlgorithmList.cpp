@@ -4,12 +4,23 @@ std::vector< std::string> LineDetectionAlgorithms={
     "cylinder",
     "cylinder-ranking",
     "cylinder-hash",
-    "cylinder-ranking-hash"
+    "cluster",
+    "chain"
 };
 
+std::vector< std::string> FitAlgorithms = {
+    "Linear",
+    "Weighted"
+};
 
 std::vector< std::string> mergeAlgorithms={
+    "nonmerge",
     "merge",
-    "2Ddistance"
+    "2Ddistance",
+    "connection"
+};
+
+std::vector< std::string> WeightAlgorithms = {
+    "InverseProportion"
 };
 
