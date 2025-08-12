@@ -89,68 +89,183 @@ ImageND gaussianFilter(const ImageND& input_image,int filter_size, double sigma)
 }
 
 
-//メディアンフィルタ
-ImageND medianFilter(const ImageND& inputImage, int filterSize){
-    //フィルタサイズのチェック
-    if(filterSize % 2 == 0 || filterSize < 1){
-        throw std::invalid_argument("Filter size must be a positive odd number.");
+//内部実装用の名前空間
+namespace internal {
+
+    //量子化の際に元のfloat値の範囲を保持する構造体
+    struct ValueRange{
+        float min_val;
+        float max_val;
+    };
+
+    // float画像を10bit整数（としてfloatに格納）に量子化する
+    ImageND quantize_to_10bit(const ImageND& float_image, ValueRange& out_range) {
+        if (float_image.size() == 0) return ImageND(float_image.width, float_image.height, float_image.depth);
+
+        // 1. 画像全体の最小値と最大値を探す
+        out_range.min_val = float_image.data[0];
+        out_range.max_val = float_image.data[0];
+        for (size_t i = 1; i < float_image.size(); ++i) {
+            if (float_image.data[i] < out_range.min_val) out_range.min_val = float_image.data[i];
+            if (float_image.data[i] > out_range.max_val) out_range.max_val = float_image.data[i];
+        }
+
+        ImageND uint10_image(float_image.width, float_image.height, float_image.depth);
+        float range_diff = out_range.max_val - out_range.min_val;
+
+        // 全ピクセルが同じ値の場合の例外処理
+        if (range_diff < 1e-6f) {
+            // そのまま0で埋められた画像を返す
+            return uint10_image;
+        }
+
+        // 2. 各ピクセルを [0, 1023] の範囲にマッピング
+        const float inv_range_diff = 1.0f / range_diff;
+        for (size_t i = 0; i < float_image.size(); ++i) {
+            float normalized_val = (float_image.data[i] - out_range.min_val) * inv_range_diff;
+            uint10_image.data[i] = static_cast<float>(static_cast<uint16_t>(normalized_val * 1023.0f + 0.5f));
+        }
+
+        return uint10_image;
     }
-    ImageND output(inputImage.width, inputImage.height, inputImage.depth);
-    int halfSize = filterSize / 2;
 
-    size_t kernel_size_t = filterSize;
-    size_t neighbors_capacity = (inputImage.depth == 1) ? (kernel_size_t * kernel_size_t) : (kernel_size_t * kernel_size_t * kernel_size_t);
-    std::vector<float> neighbors;
-    neighbors.reserve(neighbors_capacity);
+    // 10bit整数画像（としてfloatに格納）を元のfloat範囲に逆量子化する
+    ImageND dequantize_from_10bit(const ImageND& uint10_image, const ValueRange& range) {
+        ImageND float_image(uint10_image.width, uint10_image.height, uint10_image.depth);
+        float range_diff = range.max_val - range.min_val;
 
-    if(inputImage.depth == 1) {
-        //2Dの場合
-        for (int y = 0; y < inputImage.height; ++y) {
-            for (int x = 0; x < inputImage.width; ++x) {
-                neighbors.clear();
+        if (range_diff < 1e-6f) {
+            for (size_t i = 0; i < float_image.size(); ++i) {
+                float_image.data[i] = range.min_val;
+            }
+            return float_image;
+        }
+
+        const float inv_max_val = 1.0f / 1023.0f;
+        for (size_t i = 0; i < uint10_image.size(); ++i) {
+            float normalized_val = static_cast<uint16_t>(uint10_image.data[i]) * inv_max_val;
+            float_image.data[i] = normalized_val * range_diff + range.min_val;
+        }
+        
+        return float_image;
+    }
+
+
+    /**
+     * @brief 10bit量子化済み画像に対するメディアンフィルタのコア実装
+     * @note この関数は直接呼ばず、ラッパーのmedianFilterから使用する
+     */
+    ImageND medianFilter_10bit_impl(const ImageND& uint10_input, int filterSize) {
+        ImageND output(uint10_input.width, uint10_input.height, uint10_input.depth);
+        const int halfSize = filterSize / 2;
+
+        // 10bit解像度なのでヒストグラムのサイズは1024
+        std::vector<int> histogram(1024, 0);
+
+        if (uint10_input.depth == 1) { // 2D Case
+            const int kernel_elem_count = filterSize * filterSize;
+            const int median_threshold = (kernel_elem_count / 2) + 1;
+
+            for (int y = 0; y < uint10_input.height; ++y) {
+                std::fill(histogram.begin(), histogram.end(), 0);
+                // 行の先頭でヒストグラムを構築
                 for (int ky = -halfSize; ky <= halfSize; ++ky) {
                     for (int kx = -halfSize; kx <= halfSize; ++kx) {
-                        int nx = x + kx;
-                        int ny = y + ky;
-                        if (nx >= 0 && nx < inputImage.width && ny >= 0 && ny < inputImage.height) {
-                            neighbors.push_back(inputImage.at(nx, ny));
+                        int ny = std::clamp(y + ky, 0, uint10_input.height - 1);
+                        int nx = std::clamp(0 + kx, 0, uint10_input.width - 1);
+                        histogram[static_cast<uint16_t>(uint10_input.at(nx, ny))]++;
+                    }
+                }
+
+                for (int x = 0; x < uint10_input.width; ++x) {
+                    int count = 0;
+                    for (int i = 0; i < 1024; ++i) {
+                        count += histogram[i];
+                        if (count >= median_threshold) {
+                            output.at(x, y) = static_cast<float>(i);
+                            break;
+                        }
+                    }
+
+                    if (x < uint10_input.width - 1) {
+                        int leaving_col_x = x - halfSize;
+                        int entering_col_x = x + halfSize + 1;
+                        for (int ky = -halfSize; ky <= halfSize; ++ky) {
+                            int ny = std::clamp(y + ky, 0, uint10_input.height - 1);
+                            int l_nx = std::clamp(leaving_col_x, 0, uint10_input.width - 1);
+                            int e_nx = std::clamp(entering_col_x, 0, uint10_input.width - 1);
+                            histogram[static_cast<uint16_t>(uint10_input.at(l_nx, ny))]--;
+                            histogram[static_cast<uint16_t>(uint10_input.at(e_nx, ny))]++;
                         }
                     }
                 }
-                if(!neighbors.empty()) {
-                    auto median_it = neighbors.begin() + neighbors.size() / 2;
-                    std::nth_element(neighbors.begin(), median_it, neighbors.end());
-                    output.at(x, y) = *median_it;
-                }
             }
-        }
-    } else {
-        //3Dの場合
-        for (int z = 0; z < inputImage.depth; ++z) {
-            for (int y = 0; y < inputImage.height; ++y) {
-                for (int x = 0; x < inputImage.width; ++x) {
-                    neighbors.clear();
+        } else { // 3D Case
+            const int kernel_elem_count = filterSize * filterSize * filterSize;
+            const int median_threshold = (kernel_elem_count / 2) + 1;
+
+            for (int z = 0; z < uint10_input.depth; ++z) {
+                for (int y = 0; y < uint10_input.height; ++y) {
+                    std::fill(histogram.begin(), histogram.end(), 0);
+                    // ラインの先頭でヒストグラムを構築
                     for (int kz = -halfSize; kz <= halfSize; ++kz) {
                         for (int ky = -halfSize; ky <= halfSize; ++ky) {
                             for (int kx = -halfSize; kx <= halfSize; ++kx) {
-                                int nx = x + kx;
-                                int ny = y + ky;
-                                int nz = z + kz;
-                                if (nx >= 0 && nx < inputImage.width && ny >= 0 && ny < inputImage.height && nz >= 0 && nz < inputImage.depth) {
-                                    neighbors.push_back(inputImage.at(nx, ny, nz));
+                                int nz = std::clamp(z + kz, 0, uint10_input.depth - 1);
+                                int ny = std::clamp(y + ky, 0, uint10_input.height - 1);
+                                int nx = std::clamp(0 + kx, 0, uint10_input.width - 1);
+                                histogram[static_cast<uint16_t>(uint10_input.at(nx, ny, nz))]++;
+                            }
+                        }
+                    }
+
+                    for (int x = 0; x < uint10_input.width; ++x) {
+                        int count = 0;
+                        for (int i = 0; i < 1024; ++i) {
+                            count += histogram[i];
+                            if (count >= median_threshold) {
+                                output.at(x, y, z) = static_cast<float>(i);
+                                break;
+                            }
+                        }
+                        
+                        if (x < uint10_input.width - 1) {
+                            int leaving_plane_x = x - halfSize;
+                            int entering_plane_x = x + halfSize + 1;
+                            for (int kz = -halfSize; kz <= halfSize; ++kz) {
+                                for (int ky = -halfSize; ky <= halfSize; ++ky) {
+                                    int nz = std::clamp(z + kz, 0, uint10_input.depth - 1);
+                                    int ny = std::clamp(y + ky, 0, uint10_input.height - 1);
+                                    int l_nx = std::clamp(leaving_plane_x, 0, uint10_input.width - 1);
+                                    int e_nx = std::clamp(entering_plane_x, 0, uint10_input.width - 1);
+                                    histogram[static_cast<uint16_t>(uint10_input.at(l_nx, ny, nz))]--;
+                                    histogram[static_cast<uint16_t>(uint10_input.at(e_nx, ny, nz))]++;
                                 }
                             }
                         }
                     }
-                    if(!neighbors.empty()) {
-                        auto median_it = neighbors.begin() + neighbors.size() / 2;
-                        std::nth_element(neighbors.begin(), median_it, neighbors.end());
-                        output.at(x, y, z) = *median_it;
-                    }
                 }
             }
         }
+        return output;
     }
 
-    return output;
+} // namespace internal
+
+
+// 公開インターフェースとしてのmedianFilter
+ImageND medianFilter(const ImageND& inputImage, int filterSize) {
+    if (filterSize % 2 == 0 || filterSize < 1) {
+        throw std::invalid_argument("Filter size must be a positive odd number.");
+    }
+    
+    // 1. 量子化 (Float -> 10bit Integer)
+    internal::ValueRange range;
+    ImageND uint10_image = internal::quantize_to_10bit(inputImage, range);
+
+    // 2. 10bit画像に対してフィルタを適用
+    ImageND uint10_filtered = internal::medianFilter_10bit_impl(uint10_image, filterSize);
+
+    // 3. 逆量子化 (10bit Integer -> Float)
+    return internal::dequantize_from_10bit(uint10_filtered, range);
 }

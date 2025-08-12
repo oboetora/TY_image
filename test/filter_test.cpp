@@ -75,7 +75,7 @@ int main(int argc, char* argv[]) {
 
         ImageND median_filtered_image = medianFilter(original_image, kernel_size_median);
 
-        std::string medianOutputPath = outputBasePath + "_median.raw";
+        std::string medianOutputPath = outputBasePath + "fast_median.raw";
         std::cout << "Saving Median filtered image to " << medianOutputPath << "...\n";
         if (!saveImageAuto(medianOutputPath, median_filtered_image, bitDepthOut, littleEndian)) {
             std::cerr << "Error: Failed to save Median filtered image.\n";

@@ -10,8 +10,9 @@ static ImageND original_image(1280, 1024, 1);
 
 // 前処理: 画像の読み込み
 static void SetupImage() {
-    std::string inputPath = "../test/image/test.raw";
-    int bitDepthIn = 8;
+    // std::string inputPath = "../test/image/test.raw";
+    std::string inputPath = "../test_build/test_image_after.raw";
+    int bitDepthIn = 32;
     bool littleEndian = true;
 
     // --- ここからデバッグコード ---
@@ -72,5 +73,6 @@ BENCHMARK(BM_GaussianFilter)->Args({1500, 11});
 
 
 // メディアンフィルタ: kernel_size=3
-BENCHMARK(BM_MedianFilter)->Arg(3);
-BENCHMARK(BM_MedianFilter)->Arg(5);
+BENCHMARK(BM_MedianFilter)->Arg(7);
+BENCHMARK(BM_MedianFilter)->Arg(11);
+BENCHMARK(BM_MedianFilter)->Arg(13);
