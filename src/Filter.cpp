@@ -191,9 +191,11 @@ namespace internal {
                         int leaving_col_x = x - halfSize;
                         int entering_col_x = x + halfSize + 1;
                         for (int ky = -halfSize; ky <= halfSize; ++ky) {
+                            //差分更新
                             int ny = std::clamp(y + ky, 0, uint10_input.height - 1);
                             int l_nx = std::clamp(leaving_col_x, 0, uint10_input.width - 1);
                             int e_nx = std::clamp(entering_col_x, 0, uint10_input.width - 1);
+                            //histogram法
                             histogram[static_cast<uint16_t>(uint10_input.at(l_nx, ny))]--;
                             histogram[static_cast<uint16_t>(uint10_input.at(e_nx, ny))]++;
                         }
