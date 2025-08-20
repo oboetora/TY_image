@@ -401,6 +401,8 @@ private:
 public:
 	NRMat3d();
 	NRMat3d(int n, int m, int k);
+	NRMat3d(const NRMat3d<T>& rhs); // ← コピーコンストラクタ宣言
+	NRMat3d<T>& operator=(const NRMat3d<T>& rhs); // ← 代入演算子宣言
 	inline T** operator[](const int i);	//subscripting: pointer to row i
 	inline const T* const * operator[](const int i) const;
 	inline int dim1() const;
@@ -424,6 +426,60 @@ NRMat3d<T>::NRMat3d(int n, int m, int k) : nn(n), mm(m), kk(k), v(new T**[n])
 		v[i][0] = v[i-1][0] + m*k;
 		for(j=1; j<m; j++) v[i][j] = v[i][j-1] + k;
 	}
+}
+
+template <class T>
+NRMat3d<T>::NRMat3d(const NRMat3d<T>& rhs)
+    : nn(rhs.nn), mm(rhs.mm), kk(rhs.kk), v(NULL)
+{
+    if (nn > 0 && mm > 0 && kk > 0) {
+        v = new T**[nn];
+        v[0] = new T*[nn*mm];
+        v[0][0] = new T[nn*mm*kk];
+        for (int j = 1; j < mm; j++) v[0][j] = v[0][j-1] + kk;
+        for (int i = 1; i < nn; i++) {
+            v[i] = v[i-1] + mm;
+            v[i][0] = v[i-1][0] + mm*kk;
+            for (int j = 1; j < mm; j++) v[i][j] = v[i][j-1] + kk;
+        }
+        // データコピー
+        for (int i = 0; i < nn; i++)
+            for (int j = 0; j < mm; j++)
+                for (int k = 0; k < kk; k++)
+                    v[i][j][k] = rhs[i][j][k];
+    }
+}
+
+template <class T>
+NRMat3d<T>& NRMat3d<T>::operator=(const NRMat3d<T>& rhs)
+{
+    if (this != &rhs) {
+        if (v != NULL) {
+            delete[] (v[0][0]);
+            delete[] (v[0]);
+            delete[] (v);
+        }
+        nn = rhs.nn;
+        mm = rhs.mm;
+        kk = rhs.kk;
+        if (nn > 0 && mm > 0 && kk > 0) {
+            v = new T**[nn];
+            v[0] = new T*[nn*mm];
+            v[0][0] = new T[nn*mm*kk];
+            for (int j = 1; j < mm; j++) v[0][j] = v[0][j-1] + kk;
+            for (int i = 1; i < nn; i++) {
+                v[i] = v[i-1] + mm;
+                v[i][0] = v[i-1][0] + mm*kk;
+                for (int j = 1; j < mm; j++) v[i][j] = v[i][j-1] + kk;
+            }
+            // データコピー
+            for (int i = 0; i < nn; i++)
+                for (int j = 0; j < mm; j++)
+                    for (int k = 0; k < kk; k++)
+                        v[i][j][k] = rhs[i][j][k];
+        }
+    }
+    return *this;
 }
 
 template <class T>
