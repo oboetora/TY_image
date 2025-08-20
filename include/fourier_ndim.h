@@ -73,11 +73,14 @@ void fourn(VecDoub_IO &data, VecInt_I &nn, const Int isign) {
 
 void rlft3(Doub *data, Doub *speq, const Int isign,
            const Int nn1, const Int nn2, const Int nn3) {
+    
+
     Int i1, i2, i3, j1, j2, j3, k1, k2, k3, k4;
     Doub theta, wi, wpi, wpr, wr, wtemp;
     Doub c1, c2, h1r, h1i, h2r, h2i;
     VecInt nn(3);
     VecDoubp spq(nn1);
+    
     for (i1 = 0; i1 < nn1; i1++) spq[i1] = speq + 2 * nn2 * i1;
     c1 = 0.5;
     c2 = -0.5 * isign;
@@ -85,9 +88,13 @@ void rlft3(Doub *data, Doub *speq, const Int isign,
     wtemp = sin(0.5 * theta);
     wpr = -2.0 * wtemp * wtemp;
     wpi = sin(theta);
+    
+
     nn[0] = nn1;
     nn[1] = nn2;
     nn[2] = nn3 >> 1;
+    
+
     if (isign == 1) {
         fourn(data, nn, isign);
         k1 = 0;
@@ -97,6 +104,8 @@ void rlft3(Doub *data, Doub *speq, const Int isign,
                 spq[i1][j2++] = data[k1 + 1];
             }
     }
+    
+
     for (i1 = 0; i1 < nn1; i1++) {
         j1 = (i1 != 0 ? nn1 - i1 : 0);
         wr = 1.0;
