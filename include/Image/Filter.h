@@ -12,3 +12,4 @@ ImageND gaussianFilter(const ImageND& inputImage, int filterSize, double sigma);
 
 ImageND medianFilter(const ImageND& inputImage, int filterSize);
 
+ImageND medianFilterGPU(const ImageND& inputImage, int filterSize);
