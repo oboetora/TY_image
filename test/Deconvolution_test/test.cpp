@@ -1,7 +1,7 @@
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
-#include "fourier.h"
-#include "fourier_ndim.h"
+#include "NR3/fourier.h"
+#include "NR3/fourier_ndim.h"
 #include <cmath>
 #include "utility.h"
 #include <limits>
