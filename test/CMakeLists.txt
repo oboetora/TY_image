@@ -11,6 +11,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Threads REQUIRED)
 
+find_package(ROOT REQUIRED COMPONENTS Core Graf Hist)
+include_directories(${ROOT_INCLUDE_DIRS})
+
 # --- プロジェクト本体のソースコードとヘッダーを取り込む ---
 # 1. includeディレクトリをヘッダー検索パスに追加
 #    ${CMAKE_CURRENT_SOURCE_DIR} はこのCMakeLists.txtがある場所 (test/) を指す
@@ -43,17 +46,20 @@ target_link_libraries(run_benchmarks
   PRIVATE
   benchmark::benchmark
   Threads::Threads
+  ${ROOT_LIBRARIES}
 )
-
 target_link_options(run_benchmarks PRIVATE -lstdc++fs)
 
 add_executable(filter_test
   filter_test.cpp
+  ${ROOT_LIBRARIES}
   ${SRC_FILES}
 )
+target_link_libraries(filter_test PRIVATE ${ROOT_LIBRARIES})
 
 add_executable(ffc_test
   ffc_test.cpp
+  ${ROOT_LIBRARIES}
   ${SRC_FILES}
 )
 target_link_libraries(ffc_test PRIVATE ${ROOT_LIBRARIES})
