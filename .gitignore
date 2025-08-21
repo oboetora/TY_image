@@ -6,3 +6,5 @@ build/
 *.jpg
 *.jpeg
 *.pdf
+.vscode/
+test_build/

@@ -8,3 +8,7 @@ inline void invert(ImageND& img) {
     }
 }
 
+ImageND gaussianFilter(const ImageND& inputImage, int filterSize, double sigma);
+
+ImageND medianFilter(const ImageND& inputImage, int filterSize);
+

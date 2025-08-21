@@ -41,4 +41,7 @@ public:
 
     // 総ピクセル数
     size_t size() const;
+
+    //複数枚画像の平均化
+    static ImageND getAverageImage(const std::vector<ImageND>& images);
 };
