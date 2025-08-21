@@ -7,7 +7,7 @@ MatDoub NRMatrix::imageNDToMatDoub(const ImageND& img) {
     MatDoub mat(img.height, img.width, 0.0);
     for (int y = 0; y < img.height; ++y)
         for (int x = 0; x < img.width; ++x)
-            mat[y][x] = img.at(x, y, 0);
+            mat[y][x] = static_cast<double>(img.at(x, y, 0));
     return mat;
 }
 
@@ -57,8 +57,11 @@ ImageND NRMatrix::convolve2D(const ImageND& img, const ImageND& kernel) {
 // 2D FFT逆畳み込み
 ImageND NRMatrix::deconvolve2D(const ImageND& img, const ImageND& kernel) {
     MatDoub a = imageNDToMatDoub(img);
+
     MatDoub b = imageNDToMatDoub(kernel);
+
     MatDoub out(a.nrows(), a.ncols(), 0.0);
+
     fft_deconvolve2d(a, b, out);
     return matDoubToImageND(out);
 }
@@ -73,11 +76,20 @@ ImageND NRMatrix::convolve3D(const ImageND& img, const ImageND& kernel) {
 }
 
 // 3D FFT逆畳み込み
-ImageND NRMatrix::deconvolve3D(const ImageND& img, const ImageND& kernel) {
+ImageND NRMatrix::deconvolve3D(const ImageND& img, const ImageND& kernel, double epsilon) {
     Mat3DDoub a = imageNDToMat3DDoub(img);
     Mat3DDoub b = imageNDToMat3DDoub(kernel);
     Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
-    fft_deconvolve3d(a, b, out);
+    fft_deconvolve3d(a, b, out, epsilon);
+    return mat3DDoubToImageND(out);
+}
+
+//3D FFT逆畳み込み WinnerFilter
+ImageND NRMatrix::deconvolve3D_Winner(const ImageND& img, const ImageND& kernel, double epsilon, double gamma) {
+    Mat3DDoub a = imageNDToMat3DDoub(img);
+    Mat3DDoub b = imageNDToMat3DDoub(kernel);
+    Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
+    fft_deconvolve3d_Winner(a, b, out, epsilon, gamma);
     return mat3DDoubToImageND(out);
 }
 

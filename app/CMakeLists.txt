@@ -74,6 +74,14 @@ set(LINEDETECTION_SOURCES
     ../src/LineDetection.cpp
 )
 
+set(NR3_SOURCES
+    ../src/NR3/fourier.cpp
+    ../src/NR3/NRMatrix.cpp
+    ../src/NR3/convolution.cpp
+    ../src/NR3/fourier_ndim.cpp
+)
+
+
 add_library(AlgorithmListLib STATIC ${ALGORITHM_SOURCES})
 add_library(LineDetectionLib STATIC ${LINEDETECTION_SOURCES})
 
@@ -84,17 +92,20 @@ add_library(TrackLib STATIC ${TRACKLIB_SOURCES})
 add_library(PCLLib STATIC ${PCLLIB_SOURCES})
 add_library(MicroTrackLib STATIC ${MICROTRACK_SOURCES})
 add_library(BaseTrackLib STATIC ${BASETRACK_SOURCES})
+add_library(NR3Lib STATIC ${NR3_SOURCES})
 
 # テスト実行ファイルを作成
 # add_executable(Tracking_MT ../Tracking_MT.cpp)
-add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
-add_executable(ImageToCluster ../ImageToCluster.cpp)
-add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
-add_executable(BT_merge ../BT_merge.cpp)
-add_executable(BTRanking ../BTRanking.cpp)
+# add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
+# add_executable(ImageToCluster ../ImageToCluster.cpp)
+# add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
+# add_executable(BT_merge ../BT_merge.cpp)
+# add_executable(BTRanking ../BTRanking.cpp)
+add_executable(Deconvolution ../Deconvolution.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BTRanking)
+# set(EXECUTABLES ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BTRanking)
+set(EXECUTABLES Deconvolution)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib
@@ -105,6 +116,7 @@ foreach(TARGET ${EXECUTABLES})
         BaseTrackLib
         AlgorithmListLib
         LineDetectionLib
+        NR3Lib
         ${ROOT_LIBS}
     )
     if (OpenMP_FOUND)
