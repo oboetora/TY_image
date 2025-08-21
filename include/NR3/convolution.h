@@ -27,4 +27,5 @@ void fft_deconvolve2d(MatDoub& data, MatDoub& kernel, MatDoub& out, double epsil
 // 3D FFT畳み込み・逆畳み込み
 void fft_convolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out);
 
-void fft_deconvolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon = 1e-12);
+void fft_deconvolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon = 1e-3);
+void fft_deconvolve3d_Winner(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, double gamma);

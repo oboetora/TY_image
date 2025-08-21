@@ -17,7 +17,9 @@ public:
 
     // 3D畳み込み
     static ImageND convolve3D(const ImageND& img, const ImageND& kernel);
-    static ImageND deconvolve3D(const ImageND& img, const ImageND& kernel);
+    static ImageND deconvolve3D(const ImageND& img, const ImageND& kernel, double epsilon);
+
+    static ImageND deconvolve3D_Winner(const ImageND& img, const ImageND& kernel, double epsilon, double gamma = 0.01);
 
     // フーリエ解析
     static ImageND fft2D(const ImageND& img);

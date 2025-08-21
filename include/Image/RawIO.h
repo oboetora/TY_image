@@ -233,6 +233,7 @@ inline bool saveImageToRaw(const std::string& filename, const ImageND& image, in
 
 inline bool saveImageStackToRaw(const std::string& baseFilename, const ImageND& image, int bitDepth, bool littleEndian) {
     const size_t frameSize = static_cast<size_t>(image.width) * image.height;
+    std::cout << "x: " << image.width << ", y: " << image.height << ", z: " << image.depth << std::endl;
     for (int z = 0; z < image.depth; ++z) {
         ImageND frame(image.width, image.height, 1);
         for (size_t i = 0; i < frameSize; ++i) {

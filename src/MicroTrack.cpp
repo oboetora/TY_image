@@ -143,6 +143,7 @@ bool Refit(std::vector<MicroTrack>& tracks, float borderz){
         // 置き換え
         tracks[i] = microTrack;
     }
+    return true;
 }
 
 void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename) {
