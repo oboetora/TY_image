@@ -4,9 +4,9 @@
 #include <cstdlib> // for std::atoi
 
 // 必要なヘッダファイルをインクルード
-#include "Image/ImageND.h" // ImageNDクラス
-#include "Image/RawIO.h"   // loadImageAuto, saveImageAuto (存在すると仮定)
-#include "Image/Filter.h"  // gaussianFilter, medianFilter
+#include "Image/ImageND.h" 
+#include "Image/RawIO.h"   
+#include "Image/Filter.h"  
 
 // ./filter_test ../test/image/test.raw ../test/image/ 1280 1024 1 8 8 1
 
@@ -70,7 +70,7 @@ int main(int argc, char* argv[]) {
         
         // 4. メディアンフィルタの適用と保存
         std::cout << "--- Applying Median Filter ---\n";
-        int kernel_size_median = 3;
+        int kernel_size_median = 11;
         std::cout << "Parameters: kernel_size=" << kernel_size_median << "\n";
 
         ImageND median_filtered_image = medianFilter(original_image, kernel_size_median);
@@ -82,6 +82,21 @@ int main(int argc, char* argv[]) {
             return 1;
         }
         std::cout << "Median filtered image saved successfully.\n\n";
+
+        // 5. GPU版メディアンフィルタの適用と保存
+        std::cout << "--- Applying Median Filter (GPU) ---\n";
+        std::cout << "Parameters: kernel_size=" << kernel_size_median << "\n";
+
+        // GPU版の関数を呼び出す
+        ImageND median_gpu_filtered_image = medianFilterGPU(original_image, kernel_size_median);
+
+        std::string medianGPUOutputPath = outputBasePath + "fast_median_gpu.raw";
+        std::cout << "Saving GPU Median filtered image to " << medianGPUOutputPath << "...\n";
+        if (!saveImageAuto(medianGPUOutputPath, median_gpu_filtered_image, bitDepthOut, littleEndian)) {
+            std::cerr << "Error: Failed to save GPU Median filtered image.\n";
+            return 1;
+        }
+        std::cout << "GPU Median filtered image saved successfully.\n\n";
 
         std::cout << "--- Test Finished ---\n";
 

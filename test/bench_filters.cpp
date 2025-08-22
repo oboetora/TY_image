@@ -10,8 +10,8 @@ static ImageND original_image(1280, 1024, 1);
 
 // 前処理: 画像の読み込み
 static void SetupImage() {
-    // std::string inputPath = "../test/image/test.raw";
-    std::string inputPath = "../test_build/test_image_after.raw";
+    std::string inputPath = "../image/test_32bit.raw";
+    // std::string inputPath = "../test_build/test_image_after.raw";
     int bitDepthIn = 32;
     bool littleEndian = true;
 
@@ -46,11 +46,28 @@ static void BM_GaussianFilter(benchmark::State& state) {
 }
 
 // メディアンフィルタのベンチマーク
-static void BM_MedianFilter(benchmark::State& state) {
+static void BM_MedianFilterCPU(benchmark::State& state) {
     int kernel_size_median = state.range(0);
     for (auto _ : state) {
         ImageND output = medianFilter(original_image, kernel_size_median);
         benchmark::DoNotOptimize(output);
+    }
+}
+
+// CUDA版メディアンフィルタのベンチマーク
+static void BM_MedianFilterGPU(benchmark::State& state) {
+    int kernel_size_median = state.range(0);
+
+    // GPUウォームアップ: 最初のCUDA呼び出しはコンテキスト初期化などで遅いため、
+    // ベンチマークループの外で一度実行して、安定したパフォーマンスを計測する。
+    ImageND warmup_output = medianFilterGPU(original_image, kernel_size_median);
+    benchmark::DoNotOptimize(warmup_output); // コンパイラがこの呼び出しを削除しないようにする
+
+    for (auto _ : state) {
+        ImageND output = medianFilterGPU(original_image, kernel_size_median);
+        benchmark::DoNotOptimize(output);
+        // 注: medianFilterGPU関数の実装の最後に同期的なcudaMemcpyがあるため、
+        // ここで明示的な cudaDeviceSynchronize() を呼び出す必要はありません。
     }
 }
 
@@ -67,12 +84,19 @@ int main(int argc, char** argv) {
 }
 
 // ベンチマーク登録: 例えば、sigma=1.5, kernel_size_gauss=3 で評価する
-BENCHMARK(BM_GaussianFilter)->Args({1500, 3});
-BENCHMARK(BM_GaussianFilter)->Args({1500, 5});
-BENCHMARK(BM_GaussianFilter)->Args({1500, 11});
+// BENCHMARK(BM_GaussianFilter)->Args({1500, 3});
+// BENCHMARK(BM_GaussianFilter)->Args({1500, 5});
+// BENCHMARK(BM_GaussianFilter)->Args({1500, 11});
 
 
-// メディアンフィルタ: kernel_size=3
-BENCHMARK(BM_MedianFilter)->Arg(7);
-BENCHMARK(BM_MedianFilter)->Arg(11);
-BENCHMARK(BM_MedianFilter)->Arg(13);
+// メディアンフィルタ
+// CPU版とCUDA版のメディアンフィルタを両方登録して比較
+// BENCHMARK(BM_MedianFilterCPU)->Arg(7)->Unit(benchmark::kMillisecond);
+// BENCHMARK(BM_MedianFilterCPU)->Arg(9)->Unit(benchmark::kMillisecond);
+// BENCHMARK(BM_MedianFilterCPU)->Arg(11)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_MedianFilterCPU)->Arg(13)->Unit(benchmark::kMillisecond);
+
+// BENCHMARK(BM_MedianFilterGPU)->Arg(7)->Unit(benchmark::kMillisecond);
+// BENCHMARK(BM_MedianFilterGPU)->Arg(9)->Unit(benchmark::kMillisecond);
+// BENCHMARK(BM_MedianFilterGPU)->Arg(11)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_MedianFilterGPU)->Arg(13)->Unit(benchmark::kMillisecond);

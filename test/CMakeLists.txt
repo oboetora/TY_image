@@ -2,25 +2,32 @@
 # CMakeの最低バージョンを指定
 cmake_minimum_required(VERSION 3.13)
 
-# ベンチマーク用のプロジェクト名を定義
-project(MyProjectBenchmarks CXX)
+project(MyProject CXX CUDA) # CUDA言語を追加
 
-# C++の標準を指定 (C++17以上を推奨)
+# C++とCUDAの標準を指定
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+
+# --- パッケージを探す ---
 find_package(Threads REQUIRED)
-
 find_package(ROOT REQUIRED COMPONENTS Core Graf Hist)
-include_directories(${ROOT_INCLUDE_DIRS})
 
-# --- プロジェクト本体のソースコードとヘッダーを取り込む ---
-# 1. includeディレクトリをヘッダー検索パスに追加
-#    ${CMAKE_CURRENT_SOURCE_DIR} はこのCMakeLists.txtがある場所 (test/) を指す
+# --- ImageLibライブラリを定義する ---
+# 1. ヘッダー検索パスを追加
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../include)
 
-# 2. srcディレクトリにある全ての.cppファイルをコンパイル対象に加える
-file(GLOB SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/../src/*.cpp")
+# 2. ソースファイル群をリストアップ（.cpp と .cu の両方！）
+file(GLOB SRC_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../src/*.cpp")
+file(GLOB SRC_CUDA "${CMAKE_CURRENT_SOURCE_DIR}/../src/*.cu")
+
+# 3. "ImageLib" という名前のライブラリターゲットを作成
+add_library(ImageLib STATIC ${SRC_CPP} ${SRC_CUDA})
+
+# TeslaT4向け(lxplus-gpu用)
+set_property(TARGET ImageLib PROPERTY CUDA_ARCHITECTURES "75")
 
 # --- Google Benchmarkの導入 (FetchContentを使用) ---
 include(FetchContent)
@@ -33,35 +40,21 @@ set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "Disable testing of benchmark librar
 FetchContent_MakeAvailable(GoogleBenchmark)
 
 # --- ベンチマーク実行ファイルの定義 ---
-# 1. 実行ファイル名を "run_benchmarks" とする
-# 2. ソースファイルとして bench_filters.cpp と プロジェクト本体のcppファイル群(${SRC_FILES})を指定
-add_executable(run_benchmarks
-  bench_filters.cpp
-  ${SRC_FILES}
-)
+add_executable(run_benchmarks bench_filters.cpp)
 
-# 3. 実行ファイルにGoogle Benchmarkライブラリをリンクする
-#    pthreadも必要
 target_link_libraries(run_benchmarks
   PRIVATE
+  ImageLib          
   benchmark::benchmark
   Threads::Threads
   ${ROOT_LIBRARIES}
 )
 target_link_options(run_benchmarks PRIVATE -lstdc++fs)
 
-add_executable(filter_test
-  filter_test.cpp
-  ${ROOT_LIBRARIES}
-  ${SRC_FILES}
-)
-target_link_libraries(filter_test PRIVATE ${ROOT_LIBRARIES})
+# --- テスト実行ファイルの定義 ---
+add_executable(filter_test filter_test.cpp)
+target_link_libraries(filter_test PRIVATE ImageLib ${ROOT_LIBRARIES})
 
-add_executable(ffc_test
-  ffc_test.cpp
-  ${ROOT_LIBRARIES}
-  ${SRC_FILES}
-)
-target_link_libraries(ffc_test PRIVATE ${ROOT_LIBRARIES})
+add_executable(ffc_test ffc_test.cpp)
+target_link_libraries(ffc_test PRIVATE ImageLib ${ROOT_LIBRARIES})
 target_link_options(ffc_test PRIVATE -lstdc++fs)
-
