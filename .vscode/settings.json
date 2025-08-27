@@ -93,7 +93,11 @@
         "source_location": "cpp",
         "span": "cpp",
         "stdfloat": "cpp",
-        "strstream": "cpp"
+        "strstream": "cpp",
+        "codecvt": "cpp",
+        "filesystem": "cpp",
+        "plot_bt_angle.C": "cpp",
+        "plot_mag.C": "cpp"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }
