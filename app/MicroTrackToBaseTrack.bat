@@ -7,7 +7,7 @@ set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
 set "START=0"
 set "END=99"
 
-set "CONDITION=chainLineDetection_anglechain_2Ddistance_LinearFit"
+set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 
 echo [INFO] Starting processing from %START% to %END%...
 

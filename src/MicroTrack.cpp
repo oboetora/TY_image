@@ -21,7 +21,6 @@ std::vector<MicroTrack> MicroTrackBuilder::build(const PointCloud& cloud, std::s
 
     for (const auto& line : lines) {
         if (line.size() < 2) continue;
-
         Track track = Fit(FitAlgorithm, line);
 
         MicroTrack microTrack(track.getPoint1(), track.getPoint2());
@@ -132,6 +131,27 @@ bool Refit(std::vector<MicroTrack>& tracks, float borderz){
         }
         point fixedpoint = line[mindzIndex];
         Track tr = linearFitFixedPoint(line, fixedpoint);
+        MicroTrack microTrack(tr.getPoint1(), tr.getPoint2());
+        microTrack.setLayerID(track.getLayerID());
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        // 置き換え
+        tracks[i] = microTrack;
+    }
+    return true;
+}
+
+bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz){
+    for(int i=0;i<tracks.size();i++){
+        MicroTrack track = tracks[i];
+        //standardzを基準に重みを付与する
+        std::vector< point> line = track.getPoints();
+        giveWeight(line, factor, standardz);
+        Track tr = linearFit_Weighted(line);
         MicroTrack microTrack(tr.getPoint1(), tr.getPoint2());
         microTrack.setLayerID(track.getLayerID());
         microTrack.points = line;

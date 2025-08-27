@@ -10,6 +10,7 @@ std::vector< std::string> LineDetectionAlgorithms={
 
 std::vector< std::string> FitAlgorithms = {
     "Linear",
+    "Fixed",
     "Weighted"
 };
 

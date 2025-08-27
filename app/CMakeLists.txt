@@ -96,16 +96,16 @@ add_library(NR3Lib STATIC ${NR3_SOURCES})
 
 # テスト実行ファイルを作成
 # add_executable(Tracking_MT ../Tracking_MT.cpp)
-# add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
-# add_executable(ImageToCluster ../ImageToCluster.cpp)
-# add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
-# add_executable(BT_merge ../BT_merge.cpp)
+add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
+add_executable(ImageToCluster ../ImageToCluster.cpp)
+add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
+add_executable(BT_merge ../BT_merge.cpp)
 # add_executable(BTRanking ../BTRanking.cpp)
 add_executable(Deconvolution ../Deconvolution.cpp)
+add_executable(MagnitudeAnalysis ../MagnitudeAnalysis.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-# set(EXECUTABLES ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BTRanking)
-set(EXECUTABLES Deconvolution)
+set(EXECUTABLES ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge Deconvolution MagnitudeAnalysis)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib

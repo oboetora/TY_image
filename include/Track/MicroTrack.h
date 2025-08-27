@@ -86,7 +86,7 @@ public:
 
 bool Refit(std::vector<MicroTrack>& tracks, float borderz = 0.0f);
 
-
+bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz);
 
     
 

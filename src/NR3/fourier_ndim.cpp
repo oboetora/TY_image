@@ -1,5 +1,5 @@
 #include "NR3/nr3.h"
-#include "NR3/fourier_ndim.h"
+#include "NR3/fourier.h"
 #define Tora
 
 void fourn(Doub *data, VecInt_I &nn, const Int isign) {
@@ -154,3 +154,6 @@ void rlft3(MatDoub_IO &data, VecDoub_IO &speq, const Int isign) {
     if (speq.size() != 2 * data.nrows()) throw("bad dims in rlft3");
     rlft3(&data[0][0], &speq[0], isign, 1, data.nrows(), data.ncols());
 }
+
+
+

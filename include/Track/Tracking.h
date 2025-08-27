@@ -9,6 +9,7 @@
 #include <numeric>
 #include <algorithm>
 
+#define Proportion_Weight
 
 inline Track linearFit(const std::vector<point>& points) {
     Track output;
@@ -117,20 +118,29 @@ inline Track linearFitFixedPoint(const std::vector<point>& points, const point& 
     return output;
 }
 
-inline bool giveWeight(std::vector<point>& p, float sandard_depth = 0.0f) {
+inline bool giveWeight(std::vector<point>& p, float factor, float sandard_depth = 0.0f) {
     //ルールに基づいて重みを計算し、point.valueに格納する
     //計算方法をプリプロセッサで切り替える
     
     //基準点のZ座標から離れるほど重みを小さくする
-    #ifdef Inverse_Proportion_Weight
+    // #ifdef Inverse_Proportion_Weight
+    // for (int i = 0;i < p.size(); i++){
+    //     p[i].value = 1.0f / (1.0f + std::abs(p[i].z - sandard_depth));
+    // }
+    // #endif
+
+    #ifdef Proportion_Weight
+std::cout << "Proportion_Weight is used." << std::endl;
     for (int i = 0;i < p.size(); i++){
-        p[i].value = 1.0f / (1.0f + std::abs(p[i].z - sandard_depth));
+        p[i].value = 1.0f - factor * (std::abs(p[i].z - sandard_depth));
+        std::cout << "point[" << i << "] value: " << p[i].value << std::endl;
     }
-    return true;
     #endif
+
+    return true;
+
 }
 
-//重み付き最小二乗法線形フィット
 inline Track linearFit_Weighted(const std::vector<point>& points) {
     Track output;
     if (points.size() < 2) {

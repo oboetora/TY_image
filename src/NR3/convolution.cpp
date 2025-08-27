@@ -5,7 +5,7 @@
 #include "NR3/fourier.h"
 #include "NR3/fourier_ndim.h"
 #include "NR3/convolution.h"
-
+#include <functional>
 
 
 
@@ -260,3 +260,61 @@ void fft_deconvolve3d_Winner(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out,
         }
     }
 }
+
+void fft_deconvolve3d_Winner_SNModel(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, std::function<float(float)> model){
+    Int N1 = data.dim3();
+    Int N2 = data.dim2();
+    Int N3 = data.dim1();
+
+    // データとカーネルのコピー (元のデータを保護)
+    Mat3DDoub a(N1, N2, N3);
+    Mat3DDoub b(N1, N2, N3);
+    a = data;  // コピー
+    b = kernel; // コピー
+
+    MatDoub speq_a(N2, 2 * N3, 0.0);  // スペクトルデータ格納用
+    MatDoub speq_b(N2, 2 * N3, 0.0);
+
+    rlft3(a, speq_a, 1); // Forward transform of data
+    rlft3(b, speq_b, 1); // Forward transform of kernel
+
+
+    // 複素数除算
+    for (Int i = 0; i < N1; ++i) {
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N3; k += 2) {  // kは偶数インデックスのみ処理
+                Doub mag2 = b[i][j][k] * b[i][j][k] + b[i][j][k + 1] * b[i][j][k + 1];
+                if (mag2 < epsilon) {
+                    a[i][j][k] = 0.0;
+                    a[i][j][k + 1] = 0.0;
+                } else {
+                    Doub a_real = a[i][j][k];
+                    Doub a_imag = a[i][j][k + 1];
+                    Doub b_real = b[i][j][k];
+                    Doub b_imag = b[i][j][k + 1];
+
+                    // ノイズモデルに基づく調整
+                    float sn_ratio = model(std::sqrt(mag2));
+                    mag2 += sn_ratio; // ノイズ比を加える
+
+                    a[i][j][k] = (a_real * b_real + a_imag * b_imag) / mag2;
+                    a[i][j][k + 1] = (a_imag * b_real - a_real * b_imag) / mag2;
+                }
+            }
+        }
+    }
+
+
+    rlft3(a, speq_a, -1); // Inverse transform
+
+    // スケーリング
+    Doub scale = 1.0 / (N1 * N2 * N3);
+    for (Int i = 0; i < N1; ++i) {
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N3; ++k) {
+                out[i][j][k] = a[i][j][k] * scale;
+            }
+        }
+    }
+}
+

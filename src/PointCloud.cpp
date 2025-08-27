@@ -25,3 +25,13 @@ const point* PointCloud::getPoint(int id) const {
     }
     return nullptr; // ID が見つからなかった
 }
+
+
+point* PointCloud::getPoint(int id) {
+    for (auto& p : points) {
+        if (p.id == id) {
+            return &p;
+        }
+    }
+    return nullptr; // ID が見つからなかった
+}

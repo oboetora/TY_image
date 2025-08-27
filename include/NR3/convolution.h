@@ -6,6 +6,7 @@
 #include "NR3/nr3.h"
 #include "NR3/fourier.h"
 #include "NR3/fourier_ndim.h"
+#include "functional"
 
 
 
@@ -29,3 +30,5 @@ void fft_convolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out);
 
 void fft_deconvolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon = 1e-3);
 void fft_deconvolve3d_Winner(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, double gamma);
+
+void fft_deconvolve3d_Winner_SNModel(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, std::function<float(float)> model);

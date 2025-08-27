@@ -234,6 +234,8 @@ int main(int argc, char* argv[]) {
         return sqrt(tanX * tanX + tanY * tanY) < 0.2f;
     };
 
+    
+    //マイクロトラックビルダーの作成
 
     MicroTrackBuilder topBuilder(top_radius, top_height, top_minInliers, top_voxelSize, TopLayer, cutfunc);
     std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud, line_algorithm, fit_algorithm);
@@ -251,6 +253,13 @@ int main(int argc, char* argv[]) {
 
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
+
+    
+    //マイクロトラックのリフィット
+    std::cout << "Refitting MicroTracks..." << std::endl;
+    float factor = 0.01f; // 重みの係数
+    Refit_weighted(topTracks, factor, topsurfaces.second);
+    Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
 
 
     //マイクロトラックの保存
