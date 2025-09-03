@@ -20,7 +20,9 @@ public:
     static ImageND deconvolve3D(const ImageND& img, const ImageND& kernel, double epsilon);
 
     static ImageND deconvolve3D_Winner(const ImageND& img, const ImageND& kernel, double epsilon, double gamma = 0.01);
-
+    static ImageND deconvolve3D_Winner_SNModel(const ImageND& img, const ImageND& kernel, double epsilon, std::function<float(float)> model);
+    static ImageND deconvolve3D_Winner_NoiseImage(const ImageND& img, const ImageND& kernel, double epsilon, const ImageND& noiseImage, double signalSpectol);
+    
     // フーリエ解析
     static ImageND fft2D(const ImageND& img);
     static ImageND ifft2D(const ImageND& spectrum);

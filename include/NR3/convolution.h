@@ -32,3 +32,5 @@ void fft_deconvolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double
 void fft_deconvolve3d_Winner(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, double gamma);
 
 void fft_deconvolve3d_Winner_SNModel(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, std::function<float(float)> model);
+
+void fft_deconvolve3d_Winner_NoiseImage(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out, double epsilon, Mat3DDoub& noiseImage, double signalSpectol);

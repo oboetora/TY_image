@@ -93,6 +93,23 @@ ImageND NRMatrix::deconvolve3D_Winner(const ImageND& img, const ImageND& kernel,
     return mat3DDoubToImageND(out);
 }
 
+ImageND NRMatrix::deconvolve3D_Winner_SNModel(const ImageND& img, const ImageND& kernel, double epsilon, std::function<float(float)> model) {
+    Mat3DDoub a = imageNDToMat3DDoub(img);
+    Mat3DDoub b = imageNDToMat3DDoub(kernel);
+    Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
+    fft_deconvolve3d_Winner_SNModel(a, b, out, epsilon, model);
+    return mat3DDoubToImageND(out);
+}
+
+ImageND NRMatrix::deconvolve3D_Winner_NoiseImage(const ImageND& img, const ImageND& kernel, double epsilon, const ImageND& noiseImage, double signalSpectol) {
+    Mat3DDoub a = imageNDToMat3DDoub(img);
+    Mat3DDoub b = imageNDToMat3DDoub(kernel);
+    Mat3DDoub noiseImg = imageNDToMat3DDoub(noiseImage);
+    Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
+    fft_deconvolve3d_Winner_NoiseImage(a, b, out, epsilon, noiseImg, signalSpectol);
+    return mat3DDoubToImageND(out);
+}
+
 // 2D FFT
 ImageND NRMatrix::fft2D(const ImageND& img) {
     MatDoub a = imageNDToMatDoub(img);

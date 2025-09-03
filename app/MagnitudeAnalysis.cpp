@@ -49,7 +49,7 @@ double gaussian_filter_sigma = 1.0; // ガウシアンフィルタのσ
 int filter_size = 5; // ガウシアンフィルタのサイズ
 
 
-std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\58\\Basic_Preparation_ZSC\\BGDIFF\\";
+std::string inputDir = "C:\\Scanning\\Calibration\\FFC\\2025_08_07\\point3\\Basic_Preparation_ZSC\\BGDIFF\\";
 std::string kernelDir = "G:\\PSF\\sample_small\\";
 // std::string inputDir = kernelDir;
 
@@ -144,7 +144,7 @@ void main(int argc, char* argv[]) {
     ImageND FFT_kernel = NRMatrix::fft3D(kernelResized);
     ImageND FFT_recon = NRMatrix::fft3D(recon);
 
-    TH1F* h_input_mag = new TH1F("h_input_mag", "Input FFT Magnitude;Frequency;Magnitude", 4000, 0, 200);
+    TH1F* h_input_mag = new TH1F("h_input_mag", "Input FFT Magnitude;Frequency;Magnitude", 1000, 0, 1000);
     for(int z = 0; z < FFT_input.depth; ++z){
         for(int y = 0; y < FFT_input.height; ++y){
             for(int x = 0; x < FFT_input.width/2; x += 2){
@@ -157,7 +157,7 @@ void main(int argc, char* argv[]) {
         }
     }
 
-    TH1F* h_kernel_mag = new TH1F("h_kernel_mag", "Kernel FFT Magnitude;Frequency;Magnitude", 4000, 0, 200);
+    TH1F* h_kernel_mag = new TH1F("h_kernel_mag", "Kernel FFT Magnitude;Frequency;Magnitude", 1000, 0, 1000);
     for(int z = 0; z < FFT_kernel.depth; ++z){
         for(int y = 0; y < FFT_kernel.height; ++y){
             for(int x = 0; x < FFT_kernel.width/2; x += 2){
@@ -170,7 +170,7 @@ void main(int argc, char* argv[]) {
         }
     }
 
-    TH1F* h_recon_mag = new TH1F("h_recon_mag", "Reconstructed FFT Magnitude;Frequency;Magnitude", 4000, 0, 200);
+    TH1F* h_recon_mag = new TH1F("h_recon_mag", "Reconstructed FFT Magnitude;Frequency;Magnitude", 1000, 0, 1000);
     for(int z = 0; z < FFT_recon.depth; ++z){
         for(int y = 0; y < FFT_recon.height; ++y){
             for(int x = 0; x < FFT_recon.width/2; x += 2){
