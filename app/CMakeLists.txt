@@ -4,6 +4,18 @@ project(ImageLib VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Find OpenMP
+find_package(OpenMP REQUIRED)
+if (OpenMP_FOUND)
+    message(STATUS "OpenMP found.")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")  # Add OpenMP flags
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${OpenMP_CXX_LIBRARIES}") # Add OpenMP libraries
+    add_definitions(-DUSE_OPENMP) # Define preprocessor macro
+else()
+    message(WARNING "OpenMP not found.  Building without OpenMP support.")
+endif()
+
+
 # 環境変数 ROOTSYS の値を取得
 if (DEFINED ENV{ROOTSYS})
     set(ROOT_DIR $ENV{ROOTSYS})
@@ -107,9 +119,10 @@ add_executable(CalcurateFFCParam ../CalcurateFFCParam.cpp)
 add_executable(Basic_Preparation ../Basic_Preparation.cpp)
 add_executable(ImageToClusterDeconvolved ../ImageToClusterDeconvolved.cpp)
 add_executable(AnalizeCluster ../Analizecluster.cpp)
+add_executable(CreatePSF ../CreatePSF.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
+set(EXECUTABLES CreatePSF AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib

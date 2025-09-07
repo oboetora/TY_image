@@ -394,3 +394,70 @@ void fft_deconvolve3d_Winner_NoiseImage(Mat3DDoub& data, Mat3DDoub& kernel, Mat3
     }
 }
 
+void fft_deconvolve3d_Winner_NoiseImage_FFTKernel(Mat3DDoub& data, Mat3DDoub& FFT_kernel, Mat3DDoub& out, double epsilon, Mat3DDoub& FFT_noiseImage, double signalSpectol){
+    Int N1 = data.dim3();
+    Int N2 = data.dim2();
+    Int N3 = data.dim1();
+    std::cout << "N1:" << N1 << " N2:" << N2 << " N3:" << N3 << std::endl;
+    // データとカーネルのコピー (元のデータを保護)
+    Mat3DDoub a(N1, N2, N3);
+    Mat3DDoub b(N1, N2, N3);
+    Mat3DDoub c(N1, N2, N3);
+    a = data;  // コピー
+    b = FFT_kernel; // コピー
+    c = FFT_noiseImage; // コピー
+
+    MatDoub speq_a(N3, 2 * N2, 0.0);  // スペクトルデータ格納用
+
+    std::cout << "speq_rows:" << speq_a.nrows() << " speq_cols:" << speq_a.ncols() << std::endl;
+    if(speq_a.nrows() != data.dim1() || speq_a.ncols() != 2 * data.dim2()){
+        std::cout << "Data size is not correct" << std::endl;
+        std::cout << "speq_rows:" << speq_a.nrows() << "!=data.dim1 = N3:" << data.dim1() << std::endl;
+        std::cout << "or" << std::endl;
+        std::cout << "speq_cols:" << speq_a.ncols() << "!=data.dim2*2 = N2*2:" << 2*data.dim2() << std::endl;
+        return;
+    }
+    std::cout << "FFT on going..." << std::endl;
+    rlft3(a, speq_a, 1); // Forward transform of data
+    std::cout << "data FFT complete" << std::endl;
+
+
+    // 複素数除算
+    for (Int i = 0; i < N3; ++i) {
+        std::cout << "caoculation slice: " << i << std::endl;
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N1; k += 2) {  // kは偶数インデックスのみ処理
+                Doub mag2 = b[i][j][k] * b[i][j][k] + b[i][j][k + 1] * b[i][j][k + 1];
+                Doub noise_mag2 = c[i][j][k] * c[i][j][k] + c[i][j][k + 1] * c[i][j][k + 1];
+                Doub noise_rate = noise_mag2 / signalSpectol;
+                mag2 += noise_rate; // ノイズスペクトルを加える
+                if (mag2 < epsilon) {
+                    a[i][j][k] = 0.0;
+                    a[i][j][k + 1] = 0.0;
+                } else {
+                    Doub a_real = a[i][j][k];
+                    Doub a_imag = a[i][j][k + 1];
+                    Doub b_real = b[i][j][k];
+                    Doub b_imag = b[i][j][k + 1];
+
+
+                    a[i][j][k] = (a_real * b_real + a_imag * b_imag) / mag2;
+                    a[i][j][k + 1] = (a_imag * b_real - a_real * b_imag) / mag2;
+                }
+            }
+        }
+    }
+
+
+    rlft3(a, speq_a, -1); // Inverse transform
+
+    // スケーリング
+    Doub scale = 1.0 / (N1 * N2 * N3);
+    for (Int i = 0; i < N3; ++i) {
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N1; ++k) {
+                out[i][j][k] = a[i][j][k] * scale;
+            }
+        }
+    }
+}

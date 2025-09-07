@@ -250,8 +250,6 @@ std::vector<Line> LineDetection_hash(
         all_indices[i] = static_cast<int>(i);
     }
 
-    //  力の限り並列化
-#pragma omp parallel for schedule(dynamic)
     for (size_t i = 0; i < all_indices.size(); ++i) {
         if (excluded_indices[all_indices[i]]) continue;
         for (size_t j = i + 1; j < all_indices.size(); ++j) {
@@ -278,12 +276,9 @@ std::vector<Line> LineDetection_hash(
             }
 
             if (inlier_points.size() >= minInliers) {
-#pragma omp critical
-                {
-                    detectedLines.push_back(inlier_points);
-                    for (int inlier_index : inlier_indices) {
-                        excluded_indices[inlier_index] = true;
-                    }
+                detectedLines.push_back(inlier_points);
+                for (int inlier_index : inlier_indices) {
+                    excluded_indices[inlier_index] = true;
                 }
             }
         }

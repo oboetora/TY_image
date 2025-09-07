@@ -4,16 +4,16 @@ setlocal enabledelayedexpansion
 REM === 設定 ===
 set "EXE=C:\Users\LEPP\src\TY_image\app\build\Release\MicroTrackToBaseTrack.exe"
 set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
-set "START=0"
-set "END=99"
+set "START=58"
+set "END=58"
 
 set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\Tracking_!CONDITION!\MicroTrack\%%i"
-    set "OUTPUT=!BASE!\Tracking_!CONDITION!\BaseTrack_topbase_thicknesschanger\%%i"
+    set "INPUT=!BASE!\Deconv_tracking_test\MicroTrack\%%i"
+    set "OUTPUT=!BASE!\Deconv_tracking_test\BaseTrack\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (

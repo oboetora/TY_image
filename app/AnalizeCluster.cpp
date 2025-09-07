@@ -10,15 +10,27 @@
 #include "TTree.h"
 #include "TFile.h"
 
-std::string clusterfilename = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\58\\Basic_Preparation_ZSC\\BGDIFF\\epsilon_1.0e-23_noiseImage_threshold_0.1\\top\\cluster\\top_clusters";
+// std::string clusterfilename = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Cluster_analysis\\Deconv\\Cluster_TH8\\58\\top_clusters";
 
 bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& filename);
 
-int main(void){
+int main(int argc, char* argv[]) {
 
-    std::vector< Cluster> clusters = LoadClusters(clusterfilename + ".clst");
-    SaveClustersToROOT(clusters, clusterfilename+".root");
-    
+    if (argc < 2) {
+        std::cerr << "Usage: " << argv[0] << " <cluster_folder>" << std::endl;
+        return 1;
+    }
+
+    // フォルダ名（例: G:\\Scanning\\D2023_M3_pl002_re_rescan\\Cluster_analysis\\Deconv\\Cluster_TH8\\58\\top_clusters）
+    std::string clusterfilename = argv[1];
+
+    // .clst をロードして .root に保存
+    std::vector<Cluster> clusters = LoadClusters(clusterfilename + ".clst");
+    if (!SaveClustersToROOT(clusters, clusterfilename + ".root")) {
+        std::cerr << "Error: Failed to save clusters to ROOT file." << std::endl;
+        return 1;
+    }
+
     return 0;
 }
 
@@ -34,6 +46,7 @@ bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& fi
     // Branch variables
     int width, height, depth, size;
     std::vector<int> xpixels, ypixels, zpixels;
+    std::vector<float> values;
     float x,y,z;
 
     // Set branch addresses
@@ -47,6 +60,7 @@ bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& fi
     tree->Branch("xpixels", &xpixels);
     tree->Branch("ypixels", &ypixels);
     tree->Branch("zpixels", &zpixels);
+    tree->Branch("values", &values);
 
     // Loop through clusters
     for (const auto& cluster : input) {
@@ -54,6 +68,7 @@ bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& fi
         xpixels.clear();
         ypixels.clear();
         zpixels.clear();
+        values.clear();
 
         // Get cluster dimensions
         width = cluster.getWidth();
@@ -70,6 +85,7 @@ bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& fi
             xpixels.push_back(voxel.x);
             ypixels.push_back(voxel.y);
             zpixels.push_back(voxel.z);
+            values.push_back(voxel.value);
         }
 
         // Fill the tree
@@ -77,8 +93,9 @@ bool SaveClustersToROOT(const std::vector<Cluster>& input, const std::string& fi
     }
 
     // Write the tree to the file
-    tree->Write();
-    file->Close();
+    tree->Write("", TObject::kOverwrite);    // 上書き保存
+    file->Close();                           // ファイルを閉じる
+
     delete file;
     return true;
 }

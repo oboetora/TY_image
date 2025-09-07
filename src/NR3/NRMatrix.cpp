@@ -110,6 +110,13 @@ ImageND NRMatrix::deconvolve3D_Winner_NoiseImage(const ImageND& img, const Image
     return mat3DDoubToImageND(out);
 }
 
+ImageND NRMatrix::deconvolve3D_Winner_NoiseImage(const ImageND& img, Mat3DDoub& FFT_kernel, double epsilon, Mat3DDoub& FFT_noiseImage, double signalSpectol){
+    Mat3DDoub a = imageNDToMat3DDoub(img);
+    Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
+    fft_deconvolve3d_Winner_NoiseImage_FFTKernel(a, FFT_kernel, out, epsilon, FFT_noiseImage, signalSpectol);
+    return mat3DDoubToImageND(out);
+}
+
 // 2D FFT
 ImageND NRMatrix::fft2D(const ImageND& img) {
     MatDoub a = imageNDToMatDoub(img);

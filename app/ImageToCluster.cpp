@@ -116,7 +116,7 @@ int main(int argc, char* argv[]) {
     // 残りの処理
     // std::string inputDir = "/Basic_Preparation_ZSC/BGDIFF/";
 
-    float threshold = 5.0f / 255.0f;
+    float threshold = 16.0f / 255.0f;
 
     ImageND input(width, height, depth);
     loadImageAuto(inputDir, input, 8, true);
