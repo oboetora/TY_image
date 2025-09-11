@@ -38,12 +38,12 @@
 #include <span>
 #include <omp.h> // Include OpenMP header
 
-std::string inputDir = "G:\\PSF\\RepeatMeasure\\sample1_Center_100nmpitch";
+std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\";
 std::string calibrationDir = "C:\\Scanning\\Calibration\\FFC\\2025_08_07";
 
 int width = 1280;
 int height = 1024;
-int depth = 300;
+int depth =573;
 
 int ndata = 100;
 
@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
     ImageND offset(width ,height, 1);
     loadImageAuto(calibrationDir + "\\offset.raw", offset, 32, false);
 
-    int cx = 320, cy = 256, cz = 300;
+    int cx = 640, cy = 512, cz =573;
     int cx0 = (width - cx) / 2;
     int cy0 = (height - cy) / 2;
     int cz0 = (depth - cz) / 2;
@@ -74,11 +74,11 @@ int main(int argc, char* argv[]) {
     
     std::vector< ImageND> all_images;
 
-    for(int n = 0; n < ndata; n++){
+    for(int n = 0; n < 100; n++){
         std::string inputDir_num = inputDir + "\\" + std::to_string(n);
+        // std::string inputDir_num = inputDir + "\\";
         std::string outputDir = inputDir_num + "\\Basic_Preparation_ZSC";
-        std::string outputDir_FFC = outputDir + "\\FFC";
-        std::string outputDir_ZSC = outputDir + "\\ZSC";
+        std::string outputDir_ZSC = outputDir + "\\FFC";
 
         // Load image
         ImageND original_img(width, height, depth);
@@ -106,9 +106,6 @@ int main(int argc, char* argv[]) {
             }
         }
 
-            // Save FFC image
-        makeDirectory(outputDir);
-        makeDirectory(outputDir_FFC);
 
 
 

@@ -215,7 +215,7 @@ int main(int argc, char* argv[]) {
 
     //クラスターを点群にコンバート
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 10);
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 3, 3, 10);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 
@@ -256,10 +256,10 @@ int main(int argc, char* argv[]) {
 
     
     //マイクロトラックのリフィット
-    std::cout << "Refitting MicroTracks..." << std::endl;
-    float factor = 0.01f; // 重みの係数
-    Refit_weighted(topTracks, factor, topsurfaces.second);
-    Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
+    // std::cout << "Refitting MicroTracks..." << std::endl;
+    // float factor = 0.01f; // 重みの係数
+    // Refit_weighted(topTracks, factor, topsurfaces.second);
+    // Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
 
 
     //マイクロトラックの保存

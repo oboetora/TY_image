@@ -30,6 +30,8 @@
 #include <algorithm>
 #include <numeric>
 #include <span>
+#include <cmath>
+
 
 #include "TH1F.h"
 #include "TCanvas.h"
@@ -48,6 +50,7 @@ void zaxis_shading_correction(ImageND& images);
 float estimate_background(ImageND input);
 void extract_top5percent(ImageND& input, size_t N);
 float getMedian(ImageND& input, voxel center);
+ImageND downsample3D(const ImageND& input, double scaleX, double scaleY, double scaleZ);
 
 int main(int argc, char* argv[]) {
 /********************************************************************
@@ -78,7 +81,6 @@ int main(int argc, char* argv[]) {
 
 //バックグラウンド補正
 
-
 //切り抜き　132, 94, 15x15
     int psfedgex = 132;
     int psfedgey = 94;
@@ -94,12 +96,74 @@ int main(int argc, char* argv[]) {
 
     ImageND psfImage = crop(averageImage, psfedgex, psfedgey, psfedgez, psfxrange, psfyrange, psfzrange);
 
-//
-
-
     std::string psfDir = AverageDir + "\\extractedPSF\\0";
-    makeDirectory(psfDir);
-    saveImageAuto(psfDir, psfImage, 32, false);
+    makeDirectory(psfDir + "\\pitch100nm");
+    saveImageAuto(psfDir + "\\pitch100nm", psfImage, 32, false);
+
+    double xscale = 1.0;
+    double yscale = 1.0;
+    double zscale = 0.70 / 0.1;
+    
+    ImageND downsampledPSF = downsample3D(psfImage, xscale, yscale, zscale);
+
+    //インバート
+    invert(downsampledPSF);
+
+    //背景除去**************************************************************
+    int downscaledwidth = downsampledPSF.width;
+    int downscaledheight = downsampledPSF.height;
+    int downscaleddepth = downsampledPSF.depth;
+
+    float BGpixelrate = 0.1;
+
+    int BGareawidth = downscaledwidth*BGpixelrate/2.0;
+    int BGareaheight = downscaledheight*BGpixelrate/2.0;
+    int BGareadepth = downscaleddepth*BGpixelrate/2.0;
+
+    // 背景候補ボクセルを格納するベクトル
+    std::vector<float> bgValues;
+    bgValues.reserve(downscaledwidth * downscaledheight * downscaleddepth * 0.1); // ざっくり確保
+
+    for (int z = 0; z < downscaleddepth; ++z) {
+        for (int y = 0; y < downscaledheight; ++y) {
+            for (int x = 0; x < downscaledwidth; ++x) {
+                bool isBorderX = (x < BGareawidth) || (x >= downscaledwidth - BGareawidth);
+                bool isBorderY = (y < BGareaheight) || (y >= downscaledheight - BGareaheight);
+                bool isBorderZ = (z < BGareadepth) || (z >= downscaleddepth - BGareadepth);
+
+                if (isBorderX || isBorderY || isBorderZ) {
+                    bgValues.push_back(downsampledPSF.at(x, y, z));
+                    std::cout << downsampledPSF.at(x,y,z)<< std::endl;
+                }
+            }
+        }
+    }
+
+    // 背景値を計算（平均）
+    double bgLevel = 0.0;
+    if (!bgValues.empty()) {
+        size_t mid = bgValues.size() / 2;
+        std::nth_element(bgValues.begin(), bgValues.begin() + mid, bgValues.end());
+        bgLevel = bgValues[mid]; // 中央値
+        std::cout << bgLevel << std::endl;
+    }
+
+    // 背景を全体から減算（負値は0に丸める）
+    for (int z = 0; z < downscaleddepth; ++z) {
+        for (int y = 0; y < downscaledheight; ++y) {
+            for (int x = 0; x < downscaledwidth; ++x) {
+                float& val = downsampledPSF.at(x, y, z);
+                val = std::max(0.0f, val - static_cast<float>(bgLevel));
+                downsampledPSF.at(x,y,z) = val;
+            }
+        }
+    }
+
+
+    std::string downsampledpsfDir = psfDir + "\\pitch720nm";
+    makeDirectory(downsampledpsfDir);
+    saveImageAuto(downsampledpsfDir, downsampledPSF, 32, false);
+
 
     return 0;
 }
@@ -175,4 +239,71 @@ void zaxis_shading_correction(ImageND& images) {
             images.at(j%images.width, j/images.width, i) *= scale;
         }
     }
+}
+
+
+
+// 3Dダウンサンプリング関数
+// scaleX, scaleY, scaleZ: 出力ボクセルサイズ / 入力ボクセルサイズ
+ImageND downsample3D(const ImageND& input, double scaleX, double scaleY, double scaleZ)
+{
+    // 出力サイズ
+    int outW = std::max(1, static_cast<int>(std::round(input.width / scaleX)));
+    int outH = std::max(1, static_cast<int>(std::round(input.height / scaleY)));
+    int outD = std::max(1, static_cast<int>(std::round(input.depth / scaleZ)));
+
+    ImageND output(outW, outH, outD);
+    output.clear();
+
+    for(int z = 0; z < outD; ++z) {
+        // 入力で対応する範囲
+        double z_start = z * scaleZ;
+        double z_end   = (z+1) * scaleZ;
+
+        int z0 = static_cast<int>(std::floor(z_start));
+        int z1 = static_cast<int>(std::ceil(z_end));
+
+        for(int y = 0; y < outH; ++y) {
+            double y_start = y * scaleY;
+            double y_end   = (y+1) * scaleY;
+
+            int y0 = static_cast<int>(std::floor(y_start));
+            int y1 = static_cast<int>(std::ceil(y_end));
+
+            for(int x = 0; x < outW; ++x) {
+                double x_start = x * scaleX;
+                double x_end   = (x+1) * scaleX;
+
+                int x0 = static_cast<int>(std::floor(x_start));
+                int x1 = static_cast<int>(std::ceil(x_end));
+
+                double sum = 0.0;
+                double weight_sum = 0.0;
+
+                for(int zi = z0; zi < z1; ++zi) {
+                    if(zi < 0 || zi >= input.depth) continue;
+                    double wz = std::min(zi+1.0, z_end) - std::max(zi*1.0, z_start);
+                    for(int yi = y0; yi < y1; ++yi) {
+                        if(yi < 0 || yi >= input.height) continue;
+                        double wy = std::min(yi+1.0, y_end) - std::max(yi*1.0, y_start);
+                        for(int xi = x0; xi < x1; ++xi) {
+                            if(xi < 0 || xi >= input.width) continue;
+                            double wx = std::min(xi+1.0, x_end) - std::max(xi*1.0, x_start);
+
+                            double w = wx * wy * wz;
+                            sum += input.at(xi, yi, zi) * w;
+                            weight_sum += w;
+                        }
+                    }
+                }
+                if (weight_sum > 1e-12) {
+                    output.at(x, y, z) = static_cast<float>(sum / weight_sum);
+                } else {
+                    output.at(x, y, z) = 0.0f; // デフォルト値を設定
+                }
+            }
+        }
+    }
+
+    return output;
 }
