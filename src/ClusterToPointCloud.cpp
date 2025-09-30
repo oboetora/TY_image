@@ -4,7 +4,7 @@
 PointCloud ClusterToPointCloud::convertToPointCloudByCentroid(const std::vector<Cluster>& clusters) {
     PointCloud pointCloud;
     for (const auto& cluster : clusters) {
-        if(cluster.getWidth() < minimumclusterwidth ||
+        if(cluster.getWidth() < minimumclusterwidth &&
            cluster.getHeight() < minimumclusterheight ||
            cluster.getDepth() < minimumclusterdepth) {
             continue; // 最小サイズを満たさないクラスタはスキップ
@@ -21,7 +21,7 @@ PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::v
     PointCloud pointCloud;
     int clusterID = 0;
     for (const auto& cluster : clusters) {
-        if(cluster.getWidth() < minimumclusterwidth ||
+        if(cluster.getWidth() < minimumclusterwidth &&
            cluster.getHeight() < minimumclusterheight ||
            cluster.getDepth() < minimumclusterdepth) {
             continue; // 最小サイズを満たさないクラスタはスキップ
@@ -37,6 +37,8 @@ PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::v
     }
     return pointCloud;
 }
+
+
 
 point ClusterToPointCloud::transformVoxelToPhysical(const point& p) const {
     point output;

@@ -6,9 +6,12 @@ void fourn(Doub *data, VecInt_I &nn, const Int isign) {
     Int idim, i1, i2, i3, i2rev, i3rev, ip1, ip2, ip3, ifp1, ifp2;
     Int ibit, k1, k2, n, nprev, nrem, ntot = 1, ndim = nn.size();//nnは各次元のサイズ。ndimはデータが何次元なのか。
     Doub tempi, tempr, theta, wi, wpi, wpr, wr, wtemp;
+
     for (idim = 0; idim < ndim; idim++) ntot *= nn[idim];//ntotはトータルのデータサイズ
+
     if (ntot < 2 || ntot & (ntot - 1)) throw("must have powers of 2 in fourn");
     nprev = 1;
+
     for (idim = ndim - 1; idim >= 0; idim--) {//上から。なして？
         n = nn[idim];//その次元のデータサイズを取得
         nrem = ntot / (n * nprev);//
@@ -34,6 +37,7 @@ void fourn(Doub *data, VecInt_I &nn, const Int isign) {
             i2rev += ibit;
         }
         ifp1 = ip1;
+
         while (ifp1 < ip2) {
             ifp2 = ifp1 << 1;
             theta = isign * 6.28318530717959 / (ifp2 / ip1);
@@ -73,7 +77,7 @@ void fourn(VecDoub_IO &data, VecInt_I &nn, const Int isign) {
 void rlft3(Doub *data, Doub *speq, const Int isign,
            const Int nn1, const Int nn2, const Int nn3) {
     
-
+    
     Int i1, i2, i3, j1, j2, j3, k1, k2, k3, k4;
     Doub theta, wi, wpi, wpr, wr, wtemp;
     Doub c1, c2, h1r, h1i, h2r, h2i;
@@ -93,9 +97,9 @@ void rlft3(Doub *data, Doub *speq, const Int isign,
     nn[1] = nn2;
     nn[2] = nn3 >> 1;
     
-
     if (isign == 1) {
         fourn(data, nn, isign);
+
         k1 = 0;
         for (i1 = 0; i1 < nn1; i1++)
             for (i2 = 0, j2 = 0; i2 < nn2; i2++, k1 += nn3) {

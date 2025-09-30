@@ -388,6 +388,74 @@ std::vector<Line> LineDetection_chain(
     return detectedLines;
 }
 
+//ベーシックにはLineDetection_rankingと同じである。ただし、ransac的な候補となる点群を別に与える
+std::vector<Line> LineDetection_candidatelist(
+    const PointCloud& cloud,
+    const PointCloud& candidate_cloud,
+    float cylinderRadius,
+    float cylinderHeight, // 無視される
+    int minInliers,
+    float voxelSize,      // 無視される（必要なら later で）
+    LineCandidateCut cutFunc
+){
+    std::vector<Line> detectedLines;
+    // サイズを Nc に変更
+    std::vector<bool> excluded_indices(candidate_cloud.getSize(), false);
+
+    const auto& points = cloud.getPoints();
+    const auto& candidate_points = candidate_cloud.getPoints();
+    const size_t N = points.size();
+    const size_t Nc = candidate_points.size();
+
+    for (size_t i = 0; i < Nc; ++i) {
+        if (excluded_indices[i]) continue;
+
+        int best_index = -1;
+        int max_inliers = 0;
+        std::vector<int> best_inlier_indices;
+
+        // 内側のループの条件も修正
+        for (size_t j = i + 1; j < Nc; ++j) {
+            if (excluded_indices[j]) continue;
+
+            const point& p1 = candidate_points[i];
+            const point& p2 = candidate_points[j];
+
+            if (cutFunc && !cutFunc(p1, p2)) continue;
+
+            point origin = p1;
+            point direction = normalize(subtract(p2, p1));
+
+            std::vector<int> inlier_indices;
+            for (size_t k = 0; k < N; ++k) {
+                //ここは変わらない
+                if (isPointInsideCylinder(points[k], origin, direction, cylinderRadius)) {
+                    inlier_indices.push_back(static_cast<int>(k));
+                }
+            }
+
+            if (inlier_indices.size() >= static_cast<size_t>(minInliers) &&
+                inlier_indices.size() > static_cast<size_t>(max_inliers)) {
+                max_inliers = static_cast<int>(inlier_indices.size());
+                best_index = static_cast<int>(j);
+                best_inlier_indices = std::move(inlier_indices);
+            }
+        }
+
+        if (best_index != -1) {
+            std::vector<point> inlier_points;
+            inlier_points.reserve(best_inlier_indices.size());
+            for (int idx : best_inlier_indices) {
+                inlier_points.push_back(points[idx]);
+                // cloud の点のインデックスでアクセスするので、ここでは変わらない
+                // excluded_indices[idx] = true;
+            }
+            detectedLines.push_back(std::move(inlier_points));
+        }
+    }
+
+    return detectedLines;
+}
 
 std::vector<Line> LineDetection(
     std::string algorithm,

@@ -114,6 +114,32 @@ std::vector<MicroTrack> MicroTrackBuilder::build_FixedFit(const PointCloud& clou
     return microTracks;
 }
 
+std::vector<MicroTrack> MicroTrackBuilder::build_candidateLinedetection(const PointCloud& cloud, const PointCloud& candidate_cloud) const {
+    std::vector<std::vector<point>> lines = LineDetection_candidatelist(
+        cloud, candidate_cloud, cylinderRadius, cylinderHeight, minInliers, voxelSize, cutFunc
+    );
+    std::vector<MicroTrack> microTracks;
+
+
+    for (const auto& line : lines) {
+        if (line.size() < 2) continue;
+        Track track = linearFit(line);
+
+        MicroTrack microTrack(track.getPoint1(), track.getPoint2());
+        microTrack.setLayerID(LayerID);
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2)
+        && (microTrack.getPoint1().x != 0 && microTrack.getPoint1().y != 0)
+        && (microTrack.getPoint2().x != 0 && microTrack.getPoint2().y != 0 && microTrack.getPoint2().z != 0);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        microTracks.push_back(microTrack);
+    }
+    return microTracks;
+}
+
 
 bool Refit(std::vector<MicroTrack>& tracks, float borderz){
     for(int i=0;i<tracks.size();i++){
@@ -143,6 +169,25 @@ bool Refit(std::vector<MicroTrack>& tracks, float borderz){
         tracks[i] = microTrack;
     }
     return true;
+}
+
+bool JustRefit(std::vector<MicroTrack>& tracks){
+    for(int i = 0;i < tracks.size();i++){
+        //シンプルにもう一度フィットを行う
+        MicroTrack track = tracks[i];
+        std::vector< point> line = track.getPoints();
+        Track tr = linearFit(line);
+        MicroTrack microTrack(tr.getPoint1(), tr.getPoint2());
+        microTrack.setLayerID(track.getLayerID());
+        microTrack.points = line;
+        bool passed = (microTrack.getPoints().size() > 2);
+        if(!passed){
+            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            continue;
+        }
+        // 置き換え
+        tracks[i] = microTrack;        
+    }
 }
 
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz){

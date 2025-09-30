@@ -43,6 +43,8 @@ int main(int argc, char* argv[]) {
         ("xpitch", "X pitch", cxxopts::value<float>()->default_value("0.27"))
         ("ypitch", "Y pitch", cxxopts::value<float>()->default_value("0.27"))
         ("zpitch", "Z pitch", cxxopts::value<float>()->default_value("0.70"))
+        ("xoffset", "X position offset", cxxopts::value<float>()->default_value("0.0"))
+        ("yoffset", "Y position offset", cxxopts::value<float>()->default_value("0.0"))
         ("c,config", "Config file", cxxopts::value<std::string>()->default_value(defaultConfigFile))
         ("b,bins", "Number of bins for Surface detection", cxxopts::value<int>()->default_value("3200"))
         ("surface-threshold", "Threshold of surface detection", cxxopts::value<int>()->default_value("3"))
@@ -91,6 +93,10 @@ int main(int argc, char* argv[]) {
     float xpitch = getParameter<float>(result, config, "xpitch", 0.27f);
     float ypitch = getParameter<float>(result, config, "ypitch", 0.27f);
     float zpitch = getParameter<float>(result, config, "zpitch", 0.70f);
+
+    float xoffset = getParameter<float>(result, config, "xoffset", 0.0);
+    float yoffset = getParameter<float>(result, config, "yoffset", 0.0);
+
 
     float top_radius = getParameter<float>(result, config, "top-radius", 2.0f);
     float top_height = getParameter<float>(result, config, "top-height", 100.0f);
@@ -192,8 +198,13 @@ int main(int argc, char* argv[]) {
     //座標系の統一
     std::cout << "Translating clusters..." << std::endl;
     int offset = depth / 2.0;
+    int xoffsetpix = static_cast<int>(xoffset / xpitch);
+    int yoffsetpix = static_cast<int>(yoffset / ypitch);
     for (auto& cluster : bottomclusters) {
-        cluster.translate(0, 0, offset);
+        cluster.translate(xoffsetpix, yoffsetpix, offset);
+    }
+    for(auto& cluster: topclusters){
+        cluster.translate(xoffsetpix, yoffsetpix, 0);
     }
 
 
@@ -215,19 +226,27 @@ int main(int argc, char* argv[]) {
 
     //クラスターを点群にコンバート
     std::cout << "Converting clusters to point clouds..." << std::endl;
-    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 3, 3, 10);
+    ClusterToPointCloud converter(xpitch, ypitch, zpitch, 2, 2, 5);
     PointCloud topPointCloud = converter.convertToPointCloudByZSliceCentroid(topclusters);
     PointCloud bottomPointCloud = converter.convertToPointCloudByZSliceCentroid(bottomclusters);
 
+    PointCloud topPointCloud_3D = converter.convertToPointCloudByCentroid(topclusters);
+    PointCloud bottomPointCloud_3D = converter.convertToPointCloudByCentroid(bottomclusters);
+
+    
     std::cout << "Top point cloud size: " << topPointCloud.getSize() << std::endl;
+    std::cout << "Top candidate point cloud size: " << topPointCloud_3D.getSize() << std::endl;
+    
     std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
+    std::cout << "Bottom candidate point cloud size: " << bottomPointCloud_3D.getSize() << std::endl;
+    
 
 
     //マイクロトラック検出
     std::cout << "Detecting MicroTracks..." << std::endl;
     LineCandidateCut cutfunc = [](const point& p1, const point& p2) {
         float dist = calcDistance(p1, p2);
-        if (dist > 25.0f || dist < 3.0f) return false;
+        if (dist > 100.0f || dist < 3.0f) return false;
         float dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z;
         if (dz == 0) return false;
         float tanX = dx / dz, tanY = dy / dz;
@@ -238,11 +257,13 @@ int main(int argc, char* argv[]) {
     //マイクロトラックビルダーの作成
 
     MicroTrackBuilder topBuilder(top_radius, top_height, top_minInliers, top_voxelSize, TopLayer, cutfunc);
-    std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud, line_algorithm, fit_algorithm);
+    // std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud, line_algorithm, fit_algorithm);
+    std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPointCloud, topPointCloud_3D);
     float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
 
     MicroTrackBuilder bottomBuilder(bottom_radius, bottom_height, bottom_minInliers, bottom_voxelSize, BottomLayer, cutfunc);
-    std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud, line_algorithm, fit_algorithm);
+    // std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud, line_algorithm, fit_algorithm);
+    std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPointCloud, bottomPointCloud_3D);
     float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
 
 
@@ -254,13 +275,40 @@ int main(int argc, char* argv[]) {
     std::cout << "Top tracks size: " << topTracks.size() << std::endl;
     std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
 
+    //トラックごとに輝度値の極大値となるような点のみを保持していく
+    for(auto& mt : topTracks){
+        std::vector<point>filteredPoints;
+        for(int i = 1; i< mt.points.size()-1;i++){
+            point prev = mt.points[i-1];
+            point curr = mt.points[i];
+            point next = mt.points[i+1];
+            if(curr.value > prev.value && curr.value > next.value){
+                filteredPoints.push_back(curr);
+            }
+        }
+        mt.points = filteredPoints;
+    }
+
+    for(auto& mt : bottomTracks){
+        std::vector<point>filteredPoints;
+        for(int i = 1; i< mt.points.size()-1;i++){
+            point prev = mt.points[i-1];
+            point curr = mt.points[i];
+            point next = mt.points[i+1];
+            if(curr.value > prev.value && curr.value > next.value){
+                filteredPoints.push_back(curr);
+            }
+        }
+        mt.points = filteredPoints;
+    }
     
     //マイクロトラックのリフィット
-    // std::cout << "Refitting MicroTracks..." << std::endl;
+    std::cout << "Refitting MicroTracks..." << std::endl;
     // float factor = 0.01f; // 重みの係数
     // Refit_weighted(topTracks, factor, topsurfaces.second);
     // Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
-
+    JustRefit(topTracks);
+    JustRefit(bottomTracks);
 
     //マイクロトラックの保存
     std::filesystem::path topTrackFilename = std::filesystem::path(outputDir) / "topMT.root";

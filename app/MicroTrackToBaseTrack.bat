@@ -12,8 +12,8 @@ set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\MicroTrack\%%i"
-    set "OUTPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\BaseTrack\%%i"
+    set "INPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\MicroTrack_candidateline_radius0.5_pos_ZPeakRefit\%%i"
+    set "OUTPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\BaseTrack_candidateline_radius0.5_pos_ZPeakRefit_GhostRejected\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (
@@ -33,7 +33,7 @@ for /L %%i in (%START%,1,%END%) do (
     )
 )
 
-"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!/Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0/BaseTrack/"
+"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!/Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0/BaseTrack_candidateline_radius0.5_pos_ZPeakRefit_GhostRejected/"
 
 echo.
 echo [INFO] All done.

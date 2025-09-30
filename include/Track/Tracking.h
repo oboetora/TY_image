@@ -133,7 +133,7 @@ inline bool giveWeight(std::vector<point>& p, float factor, float sandard_depth 
 std::cout << "Proportion_Weight is used." << std::endl;
     for (int i = 0;i < p.size(); i++){
         p[i].value = 1.0f - factor * (std::abs(p[i].z - sandard_depth));
-        std::cout << "point[" << i << "] value: " << p[i].value << std::endl;
+        // std::cout << "point[" << i << "] value: " << p[i].value << std::endl;
     }
     #endif
 

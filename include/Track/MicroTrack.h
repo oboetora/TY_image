@@ -82,10 +82,11 @@ public:
     std::vector<MicroTrack> build(const PointCloud& cloud, std::string LineDetectionAlgorithm, std::string FitAlgorithm) const;
     std::vector<MicroTrack> build_LinearFit(const PointCloud& cloud) const;
     std::vector<MicroTrack> build_FixedFit(const PointCloud& cloud, float borderz) const;
+    std::vector<MicroTrack> build_candidateLinedetection(const PointCloud& cloud, const PointCloud& candidate_cloud) const ;
 };
 
 bool Refit(std::vector<MicroTrack>& tracks, float borderz = 0.0f);
-
+bool JustRefit(std::vector<MicroTrack>& tracks);
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz);
 
     

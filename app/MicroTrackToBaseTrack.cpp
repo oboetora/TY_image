@@ -149,6 +149,65 @@ int main(int argc, char* argv[]) {
     baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder, topthick, bottomthick);
     std::cout << "Base tracks size: " << baseTracks.size() << std::endl;
 
+    //ゴーストリジェクション
+    int rejected = 0;
+    std::vector<BaseTrack> filteredBaseTracks; // 名前を修正
+    std::vector<int> rejected_iterator;
+
+    for (int i = 0; i < baseTracks.size(); i++) {
+        auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
+        if (it != rejected_iterator.end()) continue;
+
+        for (int j = i + 1; j < baseTracks.size(); j++) {
+            auto it2 = std::find(rejected_iterator.begin(), rejected_iterator.end(), j);
+            if (it2 != rejected_iterator.end()) continue;
+
+            BaseTrack& bt1 = baseTracks[i];  // 参照を使用
+            BaseTrack& bt2 = baseTracks[j];  // 参照を使用
+
+            double x11 = static_cast<double>(bt1.getPoint1().x);
+            double x21 = static_cast<double>(bt2.getPoint1().x);
+            double y11 = static_cast<double>(bt1.getPoint1().y);
+            double y21 = static_cast<double>(bt2.getPoint1().y);
+
+            double x12 = static_cast<double>(bt1.getPoint2().x);
+            double x22 = static_cast<double>(bt2.getPoint2().x);
+            double y12 = static_cast<double>(bt1.getPoint2().y);
+            double y22 = static_cast<double>(bt2.getPoint2().y);
+
+            double dx1 = x11 - x21;
+            double dx2 = x12 - x22;
+            double dy1 = y11 - y21;
+            double dy2 = y12 - y22;
+
+            double dr1 = std::sqrt(dx1 * dx1 + dy1 * dy1);
+            double dr2 = std::sqrt(dx2 * dx2 + dy2 * dy2);
+
+            if (dr1 < 0.0001 || dr2 < 0.0001) {
+                int ph1 = bt1.getTopMicroTrack().getPoints().size() + bt1.getBottomMicroTrack().getPoints().size();
+                int ph2 = bt2.getTopMicroTrack().getPoints().size() + bt2.getBottomMicroTrack().getPoints().size();
+
+                if (ph1 >= ph2) {
+                    rejected_iterator.push_back(j); // bt2 を reject
+                } else {
+                    rejected_iterator.push_back(i); // bt1 を reject
+                }
+                 rejected++;
+            }
+        }
+    }
+
+    //生き残ったtrackをfilteredBaseTracksに入れる
+    for (int i = 0; i < baseTracks.size(); i++) {
+        auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
+        if (it == rejected_iterator.end()) {
+            filteredBaseTracks.push_back(baseTracks[i]);
+        }
+    }
+
+    std::cout << "Ghost rejection done, " << rejected << " tracks were rejected!" << std::endl;
+    baseTracks = filteredBaseTracks;  // baseTracks を生き残ったトラックで更新
+
     // ベーストラックを保存
     std::string baseTrackFilename = outputDir + "\\baseTracks.root";
     saveBaseTracksToNtuple(baseTracks, baseTrackFilename);
