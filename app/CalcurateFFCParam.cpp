@@ -27,12 +27,12 @@
 
 
 int main(void){
-    std::string fi_dir = "C:\\Scanning\\Calibration\\FFC\\2025_08_07";
+    std::string fi_dir = "C:\\Scanning\\Calibration\\10bit\\FFC";
     int width = 1280;
     int height = 1024;
     int npoints = 4;
     int nfiles_per_point = 100;
-    int bit_depth = 8;
+    int bit_depth = 10;
     bool is_little_endian = true;
     calc_linear_ffc_params(fi_dir, width, height, npoints, nfiles_per_point, bit_depth, is_little_endian);
 

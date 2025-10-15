@@ -110,9 +110,10 @@ add_library(NR3Lib STATIC ${NR3_SOURCES})
 add_executable(plot_difimage ./plot_difimage.cpp)
 add_executable(PhaseOnlyCorrection ./PhaseOnlyCorrection.cpp)
 add_executable(PhaseCorrelationPlot ./PhaseCorrelationPlot.cpp)
+add_executable(Luminosity_comparison ./Luminosity_comparison.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES plot_difimage PhaseOnlyCorrection PhaseCorrelationPlot)
+set(EXECUTABLES plot_difimage PhaseOnlyCorrection PhaseCorrelationPlot Luminosity_comparison)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib

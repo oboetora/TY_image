@@ -188,6 +188,7 @@ bool JustRefit(std::vector<MicroTrack>& tracks){
         // 置き換え
         tracks[i] = microTrack;        
     }
+    return true;
 }
 
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz){
