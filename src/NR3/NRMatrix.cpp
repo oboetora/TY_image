@@ -110,6 +110,15 @@ ImageND NRMatrix::deconvolve3D_Winner_NoiseImage(const ImageND& img, const Image
     return mat3DDoubToImageND(out);
 }
 
+ImageND NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(const ImageND& img, const ImageND& kernel, double epsilon, const ImageND& noiseImage, double signalSpectol) {
+    Mat3DDoub a = imageNDToMat3DDoub(img);
+    Mat3DDoub b = imageNDToMat3DDoub(kernel);
+    Mat3DDoub noiseImg = imageNDToMat3DDoub(noiseImage);
+    Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());
+    fft_deconvolve3d_Winner_NoiseImage_pocketfft(a, b, noiseImg, out, epsilon, signalSpectol);
+    return mat3DDoubToImageND(out);
+}
+
 ImageND NRMatrix::deconvolve3D_Winner_NoiseImage(const ImageND& img, Mat3DDoub& FFT_kernel, double epsilon, Mat3DDoub& FFT_noiseImage, double signalSpectol){
     Mat3DDoub a = imageNDToMat3DDoub(img);
     Mat3DDoub out(a.dim1(), a.dim2(), a.dim3());

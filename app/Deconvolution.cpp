@@ -202,7 +202,11 @@ void main(int argc, char* argv[]) {
 
 
 
-    ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+    // ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+    ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+
+    // ImageND recon = NRMatrix::deconvolve
+
 
     // ImageND recon = NRMatrix::deconvolve3D_Winner_SNModel(topImage, kernelResized, epsilon, model);
     
