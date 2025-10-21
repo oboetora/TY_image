@@ -23,7 +23,20 @@ double calculate_stddev(const ImageND& image) {
     return std::sqrt(sq_sum / image.size());
 }
 
-int main() {
+int main(int argc, char* argv[]) {
+    // コマンドライン引数のチェック (入力画像パス, 出力画像パス, 出力ビット深度)
+    if(argc < 5){
+        std::cerr << "Usage: " << argv[0] << " <path_to_input_image.raw> <input_bit_depth> <path_to_output_image.raw> <output_bit_depth>" << std::endl;
+        std::cerr << "Example: " << argv[0] << " ../test/image/test.raw 8 corrected_output.raw 32" << std::endl;
+        return 1;
+    }
+
+    // コマンドライン引数の取得
+    const std::string test_image_path = argv[1];
+    const int input_bit_depth = std::stoi(argv[2]);
+    const std::string output_path = argv[3];
+    const int output_bit_depth = std::stoi(argv[4]);
+
     // --- 1. 実際のデータに合わせたパラメータ設定 ---
     const int width = 1280;
     const int height = 1024;
@@ -41,8 +54,6 @@ int main() {
     std::cout << "Data source: " << data_dir << std::endl;
     std::cout << "Image size: " << width << "x" << height << ", " << bit_depth << "-bit" << std::endl;
     std::cout << "FFC points: " << npoints << ", Files per point: " << nfiles_per_point << std::endl;
-    std::cout << "IMPORTANT: Make sure you have modified FlatField.cpp to use 'point' instead of 'point_' in the directory path." << std::endl;
-
 
     // --- 2. FFCパラメータ（ゲイン・オフセット）を計算 ---
     std::cout << "\n--- Step 1: Calculating FFC parameters (gain and offset) ---" << std::endl;
@@ -60,18 +71,16 @@ int main() {
 
     // --- 3. 補正対象の画像を選択して読み込み ---
     std::cout << "\n--- Step 2: Applying FFC to a test image ---" << std::endl;
-    // 中間的な明るさの画像(point3の1枚目)を補正対象として選択
-    std::string test_image_path = "../test/image/test.raw";
 
     ImageND image_to_correct(width, height, 1);
     std::cout << "Loading test image: " << test_image_path << std::endl;
     
-    if (!loadImageAuto(test_image_path, image_to_correct, bit_depth, is_little_endian)) {
+    if (!loadImageAuto(test_image_path, image_to_correct, input_bit_depth, is_little_endian)) {
         std::cerr << "Failed to load the test image. Aborting." << std::endl;
         return 1;
     }
     // 補正前の状態をfloat形式で保存（補正後と比較しやすいため）
-    saveImageAuto("test_image_before.raw", image_to_correct, 32, true);
+    saveImageAuto("before.raw", image_to_correct, 32, true);
 
 
     // --- 4. FFCを適用し、結果を検証 ---
@@ -90,12 +99,12 @@ int main() {
     }
 
     // 補正後の画像を保存
-    saveImageAuto("test_image_after.raw", image_to_correct, 32, true);
+    saveImageAuto(output_path, image_to_correct, output_bit_depth, true);
 
     double avg_after = image_to_correct.getAverage();
     double stddev_after = calculate_stddev(image_to_correct);
     std::cout << "Image AFTER FFC  -> Average: " << avg_after << ", StdDev (non-uniformity): " << stddev_after << std::endl;
-    std::cout << "Saved corrected image to 'test_image_after.raw'." << std::endl;
+    std::cout << "Saved corrected image to '" << output_path << "'." << std::endl;
 
 
     // --- 5. 最終結果のサマリー ---
@@ -111,7 +120,5 @@ int main() {
         return 1;
     }
     
-    std::cout << "\nYou can visually inspect the uniformity by comparing 'test_image_before.raw' and 'test_image_after.raw' in an image viewer like ImageJ/Fiji." << std::endl;
-
     return 0;
 }
