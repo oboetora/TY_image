@@ -8,9 +8,9 @@
 #include <numeric>
 
 //3次多項式フィットのためのROOTヘッダインクルード
-#include <TGraph.h>
-#include <TF1.h>
-#include <TError.h>
+// #include <TGraph.h>
+// #include <TF1.h>
+// #include <TError.h>
 
 
 bool calc_linear_ffc_params(const std::string& fi_dir, int width, int height, int npoints, int nfiles_per_point, int bit_depth, bool is_little_endian){
@@ -151,140 +151,140 @@ bool apply_linear_ffc(ImageND& input_image, const std::string& gain_file, const 
     return true;
 }
 
-bool calc_cubic_ffc_params(const std::string& fi_dir, int width, int height, int npoints, int nfiles_per_point, int bit_depth, bool is_little_endian) {
-    gErrorIgnoreLevel = kWarning; // ROOTのエラーレベルを設定
+// bool calc_cubic_ffc_params(const std::string& fi_dir, int width, int height, int npoints, int nfiles_per_point, int bit_depth, bool is_little_endian) {
+//     gErrorIgnoreLevel = kWarning; // ROOTのエラーレベルを設定
 
-    const int size = width * height;
-    std::vector<double> point_average_brightness; // 各明るさの段階の画像全体の平均輝度
-    point_average_brightness.reserve(npoints);
+//     const int size = width * height;
+//     std::vector<double> point_average_brightness; // 各明るさの段階の画像全体の平均輝度
+//     point_average_brightness.reserve(npoints);
 
-    std::vector<ImageND> point_average_images; // 各明るさの段階でノイズ除去後の平均画像
-    point_average_images.reserve(npoints);
+//     std::vector<ImageND> point_average_images; // 各明るさの段階でノイズ除去後の平均画像
+//     point_average_images.reserve(npoints);
 
-    for(int i = 0; i < npoints; ++i) {
-        std::string dirname = fi_dir + "/point_" + std::to_string(i + 1);
-        std::vector<ImageND> point_images;
-        point_images.reserve(nfiles_per_point);
+//     for(int i = 0; i < npoints; ++i) {
+//         std::string dirname = fi_dir + "/point_" + std::to_string(i + 1);
+//         std::vector<ImageND> point_images;
+//         point_images.reserve(nfiles_per_point);
 
-        for (int j = 1; j <= nfiles_per_point; ++j) {
-            std::string filename = dirname + "/frame_" + std::to_string(j) + ".raw";
-            ImageND image(width, height, 1); // 2D画像として読み込み
-            if (loadImageAuto(filename, image, bit_depth, is_little_endian)) {
-                point_images.push_back(std::move(image));
-            } else {
-                std::cerr << "Failed to load image: " << filename << std::endl;
-                return false;
-            }
-        }
+//         for (int j = 1; j <= nfiles_per_point; ++j) {
+//             std::string filename = dirname + "/frame_" + std::to_string(j) + ".raw";
+//             ImageND image(width, height, 1); // 2D画像として読み込み
+//             if (loadImageAuto(filename, image, bit_depth, is_little_endian)) {
+//                 point_images.push_back(std::move(image));
+//             } else {
+//                 std::cerr << "Failed to load image: " << filename << std::endl;
+//                 return false;
+//             }
+//         }
 
-        if (point_images.empty()) {
-            std::cerr << "No images loaded for point " << i + 1 << std::endl;
-            return false;
-        }
+//         if (point_images.empty()) {
+//             std::cerr << "No images loaded for point " << i + 1 << std::endl;
+//             return false;
+//         }
 
-        // 各ポイントの平均画像を計算
-        ImageND average_image = ImageND::getAverageImage(point_images);
-        point_average_brightness.push_back(average_image.getAverage());
-        point_average_images.push_back(std::move(average_image));
-    }
+//         // 各ポイントの平均画像を計算
+//         ImageND average_image = ImageND::getAverageImage(point_images);
+//         point_average_brightness.push_back(average_image.getAverage());
+//         point_average_images.push_back(std::move(average_image));
+//     }
 
-    //ROOTのグラフを使用して3次多項式フィット
-    ImageND a_image(width, height, 1);
-    ImageND b_image(width, height, 1);
-    ImageND c_image(width, height, 1);
-    ImageND d_image(width, height, 1);
+//     //ROOTのグラフを使用して3次多項式フィット
+//     ImageND a_image(width, height, 1);
+//     ImageND b_image(width, height, 1);
+//     ImageND c_image(width, height, 1);
+//     ImageND d_image(width, height, 1);
 
-    TF1 fitter("fitter", "pol3", 0, 1.0); // 3次多項式フィッター
+//     TF1 fitter("fitter", "pol3", 0, 1.0); // 3次多項式フィッター
 
-    for(int i = 0;i < size;++i){
-        std::vector<double> y_values(npoints);
-        for(int j = 0; j < npoints; ++j) {
-            y_values[j] = point_average_images[j].data[i];
-        }
-        TGraph graph(npoints, point_average_brightness.data(), y_values.data());
-        graph.Fit(&fitter, "Q"); // フィット実行
+//     for(int i = 0;i < size;++i){
+//         std::vector<double> y_values(npoints);
+//         for(int j = 0; j < npoints; ++j) {
+//             y_values[j] = point_average_images[j].data[i];
+//         }
+//         TGraph graph(npoints, point_average_brightness.data(), y_values.data());
+//         graph.Fit(&fitter, "Q"); // フィット実行
 
-        //get param
-        double d = fitter.GetParameter(0);
-        double c = fitter.GetParameter(1);
-        double b = fitter.GetParameter(2);
-        double a = fitter.GetParameter(3);
+//         //get param
+//         double d = fitter.GetParameter(0);
+//         double c = fitter.GetParameter(1);
+//         double b = fitter.GetParameter(2);
+//         double a = fitter.GetParameter(3);
 
-        a_image.data[i] = a;
-        b_image.data[i] = b;
-        c_image.data[i] = c;
-        d_image.data[i] = d;
-    }
+//         a_image.data[i] = a;
+//         b_image.data[i] = b;
+//         c_image.data[i] = c;
+//         d_image.data[i] = d;
+//     }
 
-    // ゲインとオフセットの画像を保存　32bit floatで保存
-    if(!saveImageAuto(fi_dir + "/a.raw", a_image, 32, true)){
-        std::cerr << "Failed to save a_image." << std::endl;
-        return false;
-    }
-    if(!saveImageAuto(fi_dir + "/b.raw", b_image, 32, true)){
-        std::cerr << "Failed to save b_image." << std::endl;
-        return false;
-    }
-    if(!saveImageAuto(fi_dir + "/c.raw", c_image, 32, true)){
-        std::cerr << "Failed to save c_image." << std::endl;
-        return false;
-    }
-    if(!saveImageAuto(fi_dir + "/d.raw", d_image, 32, true)){
-        std::cerr << "Failed to save d_image." << std::endl;
-        return false;
-    }
+//     // ゲインとオフセットの画像を保存　32bit floatで保存
+//     if(!saveImageAuto(fi_dir + "/a.raw", a_image, 32, true)){
+//         std::cerr << "Failed to save a_image." << std::endl;
+//         return false;
+//     }
+//     if(!saveImageAuto(fi_dir + "/b.raw", b_image, 32, true)){
+//         std::cerr << "Failed to save b_image." << std::endl;
+//         return false;
+//     }
+//     if(!saveImageAuto(fi_dir + "/c.raw", c_image, 32, true)){
+//         std::cerr << "Failed to save c_image." << std::endl;
+//         return false;
+//     }
+//     if(!saveImageAuto(fi_dir + "/d.raw", d_image, 32, true)){
+//         std::cerr << "Failed to save d_image." << std::endl;
+//         return false;
+//     }
 
-    return true;
-}
+//     return true;
+// }
 
-ImageND apply_cubic_ffc(const ImageND& input_image,const std::string& param_dir){
-    const int width = input_image.width;
-    const int height = input_image.height;
-    const int depth = input_image.depth;
+// ImageND apply_cubic_ffc(const ImageND& input_image,const std::string& param_dir){
+//     const int width = input_image.width;
+//     const int height = input_image.height;
+//     const int depth = input_image.depth;
 
-    ImageND a_image(width, height, 1);
-    ImageND b_image(width, height, 1);
-    ImageND c_image(width, height, 1);
-    ImageND d_image(width, height, 1);
+//     ImageND a_image(width, height, 1);
+//     ImageND b_image(width, height, 1);
+//     ImageND c_image(width, height, 1);
+//     ImageND d_image(width, height, 1);
 
-    //load parameters
-    if(!loadImageAuto(param_dir + "/a.raw", a_image, 32,true)){
-        std::cerr << "Failed to load a_image." << std::endl;
-    }
-    if(!loadImageAuto(param_dir + "/b.raw", b_image, 32,true)){
-        std::cerr << "Failed to load b_image." << std::endl;
-    }
-    if(!loadImageAuto(param_dir + "/c.raw", c_image, 32,true)){
-        std::cerr << "Failed to load c_image." << std::endl;
-    }
-    if(!loadImageAuto(param_dir + "/d.raw", d_image, 32,true)){
-        std::cerr << "Failed to load d_image." << std::endl;
-    }
+//     //load parameters
+//     if(!loadImageAuto(param_dir + "/a.raw", a_image, 32,true)){
+//         std::cerr << "Failed to load a_image." << std::endl;
+//     }
+//     if(!loadImageAuto(param_dir + "/b.raw", b_image, 32,true)){
+//         std::cerr << "Failed to load b_image." << std::endl;
+//     }
+//     if(!loadImageAuto(param_dir + "/c.raw", c_image, 32,true)){
+//         std::cerr << "Failed to load c_image." << std::endl;
+//     }
+//     if(!loadImageAuto(param_dir + "/d.raw", d_image, 32,true)){
+//         std::cerr << "Failed to load d_image." << std::endl;
+//     }
 
-    //補正後の画像格納
-    ImageND corrected_image(width, height, depth);
+//     //補正後の画像格納
+//     ImageND corrected_image(width, height, depth);
 
-    const size_t slice_size = width * height;
+//     const size_t slice_size = width * height;
 
-    //3D画像の場合は各スライスごとに処理
-    for(int z=0;z<depth;++z){
-        const size_t z_offset = z * slice_size;
+//     //3D画像の場合は各スライスごとに処理
+//     for(int z=0;z<depth;++z){
+//         const size_t z_offset = z * slice_size;
 
-        for(size_t i=0;i<slice_size;++i){
-            const size_t pixel_index = z_offset + i;
-            const size_t param_index = i;
+//         for(size_t i=0;i<slice_size;++i){
+//             const size_t pixel_index = z_offset + i;
+//             const size_t param_index = i;
 
-            //入力画像のピクセル値
-            float x = input_image.data[pixel_index];
+//             //入力画像のピクセル値
+//             float x = input_image.data[pixel_index];
 
-            float corrected_value = a_image.data[param_index] * x * x * x +
-                                    b_image.data[param_index] * x * x +
-                                    c_image.data[param_index] * x +
-                                    d_image.data[param_index];
+//             float corrected_value = a_image.data[param_index] * x * x * x +
+//                                     b_image.data[param_index] * x * x +
+//                                     c_image.data[param_index] * x +
+//                                     d_image.data[param_index];
 
-            corrected_image.data[pixel_index] = std::clamp(corrected_value, 0.0f, 1.0f);
-        }
-    }
+//             corrected_image.data[pixel_index] = std::clamp(corrected_value, 0.0f, 1.0f);
+//         }
+//     }
 
-    return corrected_image;
-}
+//     return corrected_image;
+// }
