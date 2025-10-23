@@ -115,8 +115,16 @@ void main(int argc, char* argv[]) {
     ImageND croppedNoise = crop(noiseImage, x0, y0, z0, cw, ch, cd);
     invert(croppedNoise);
 
-    MatDoub m3FFTKernel_speq(kernelResized.depth,2*kernelResized.height,0.0);
-    MatDoub m3FFTNoise_speq(croppedNoise.depth, 2*croppedNoise.height, 0.0);
+
+
+
+    // ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+    ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+
+    // ImageND recon = NRMatrix::deconvolve
+
+
+    // ImageND recon = NRMatrix::deconvolve3D_Winner_SNModel(topImage, kernelResized, epsilon, model);
     
     Mat3DDoub m3FFTKernel = NRMatrix::imageNDToMat3DDoub(kernelResized);
     Mat3DDoub m3FFTNoise = NRMatrix::imageNDToMat3DDoub(croppedNoise);

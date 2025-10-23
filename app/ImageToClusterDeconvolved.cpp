@@ -107,7 +107,6 @@ void main(int argc, char* argv[]) {
     //カーネルの総和を１にノーマライズ
     NormalizeImageSum1(kernel);
 
-    //デコンボリューション
     std::cout << "Kernel size: " << kernelResized.width << "x" << kernelResized.height << "x" << kernelResized.depth << std::endl;
 
 
@@ -117,29 +116,31 @@ void main(int argc, char* argv[]) {
     ImageND croppedNoise = crop(noiseImage, x0, y0, z0, cw, ch, cd);
     invert(croppedNoise);
 
-    MatDoub m3FFTKernel_speq(kernelResized.depth,2*kernelResized.height,0.0);
-    MatDoub m3FFTNoise_speq(croppedNoise.depth, 2*croppedNoise.height, 0.0);
+    // MatDoub m3FFTKernel_speq(kernelResized.depth,2*kernelResized.height,0.0);
+    // MatDoub m3FFTNoise_speq(croppedNoise.depth, 2*croppedNoise.height, 0.0);
     
-    Mat3DDoub m3FFTKernel = NRMatrix::imageNDToMat3DDoub(kernelResized);
-    Mat3DDoub m3FFTNoise = NRMatrix::imageNDToMat3DDoub(croppedNoise);
+    // Mat3DDoub m3FFTKernel = NRMatrix::imageNDToMat3DDoub(kernelResized);
+    // Mat3DDoub m3FFTNoise = NRMatrix::imageNDToMat3DDoub(croppedNoise);
 
-    std::cout << "FFT ongoing..." << std::endl;
-    std::cout << "kernel FFT..." << std::endl;
-    rlft3(m3FFTKernel, m3FFTKernel_speq, 1);
-    std::cout << "done." << std::endl;
-    std::cout << "Noise FFT..." << std::endl;
-    rlft3(m3FFTNoise, m3FFTNoise_speq, 1);
-    std::cout << "done." << std::endl;
+    // std::cout << "FFT ongoing..." << std::endl;
+    // std::cout << "kernel FFT..." << std::endl;
+    // rlft3(m3FFTKernel, m3FFTKernel_speq, 1);
+    // std::cout << "done." << std::endl;
+    // std::cout << "Noise FFT..." << std::endl;
+    // rlft3(m3FFTNoise, m3FFTNoise_speq, 1);
+    // std::cout << "done." << std::endl;
 
 
-    for (int idx = 0; idx < 100; ++idx) {
+    for (int idx = 0; idx < 10; ++idx) {
+        ImageND kernel_copy = kernelResized; // コピーを作成
+        ImageND noise_copy = croppedNoise;
         std::cout << "Processing index " << idx << std::endl;
 
         // まずは画像をロード******************************************************************
         std::string inputDir  = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\" 
                               + std::to_string(idx) 
                               + "\\Basic_Preparation_ZSC\\FFC";
-        std::string outputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\\" 
+        std::string outputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Deconv_pocketFFT_100average_singlePSF_S6000_afterMedian_cutoff1.0\\" 
                               + std::to_string(idx);
 
 
@@ -162,8 +163,11 @@ void main(int argc, char* argv[]) {
         
 
         // ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedTop, kernelResized, epsilon, croppedNoise, signalSpectol);
-        ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedTop, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
-        ImageND bottomrecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedBottom, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
+        // ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedTop, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
+        // ImageND bottomrecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedBottom, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
+        ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(expandedTop, kernel_copy, epsilon, noise_copy, signalSpectol);
+        ImageND bottomrecon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(expandedBottom, kernel_copy, epsilon, noise_copy, signalSpectol);
+
         std::cout << "Deconvolution completed" << std::endl;
         //後処理
         

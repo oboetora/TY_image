@@ -11,7 +11,7 @@ echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
     set "INPUT=!BASE!\%%i\Basic_Preparation_ZSC\BGDIFF"
-    set "OUTPUT=!BASE!\%%i\Basic_Preparation_ZSC\Deconvolution"
+    set "OUTPUT=!BASE!\%%i\Basic_Preparation_ZSC\Deconvolution_pocketfft"
 
     REM 出力フォルダを作成（既に存在していてもOK）
     if not exist "!OUTPUT!" (

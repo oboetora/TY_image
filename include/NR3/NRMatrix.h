@@ -23,6 +23,7 @@ public:
     static ImageND deconvolve3D_Winner_SNModel(const ImageND& img, const ImageND& kernel, double epsilon, std::function<float(float)> model);
     static ImageND deconvolve3D_Winner_NoiseImage(const ImageND& img, const ImageND& kernel, double epsilon, const ImageND& noiseImage, double signalSpectol);
     static ImageND deconvolve3D_Winner_NoiseImage(const ImageND& img, Mat3DDoub& FFT_kernel, double epsilon, Mat3DDoub& FFT_noiseImage, double signalSpectol);
+    static ImageND deconvolve3D_Winner_NoiseImage_pocketfft(const ImageND& img, const ImageND& kernel, double epsilon, const ImageND& noiseImage, double signalSpectol);
 
     // フーリエ解析
     static ImageND fft2D(const ImageND& img);
