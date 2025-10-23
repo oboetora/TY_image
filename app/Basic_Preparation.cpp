@@ -38,14 +38,15 @@
 #include <span>
 #include <omp.h> // Include OpenMP header
 
-std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\";
-std::string calibrationDir = "C:\\Scanning\\Calibration\\FFC\\2025_08_07";
+std::string inputDir = "G:\\default\\Sylicon";
+std::string calibrationDir = "C:\\Scanning\\Calibration\\10bit\\FFC\\";
 
 int width = 1280;
 int height = 1024;
-int depth =573;
+int depth =230;
 
-int ndata = 100;
+int bitDepth = 10;
+int ndata = 1;
 
 
 void zaxis_shading_correction(ImageND& images);
@@ -59,7 +60,7 @@ int main(int argc, char* argv[]) {
     ImageND offset(width ,height, 1);
     loadImageAuto(calibrationDir + "\\offset.raw", offset, 32, false);
 
-    int cx = 640, cy = 512, cz =573;
+    int cx = 640, cy = 512, cz = depth;
     int cx0 = (width - cx) / 2;
     int cy0 = (height - cy) / 2;
     int cz0 = (depth - cz) / 2;
@@ -74,18 +75,55 @@ int main(int argc, char* argv[]) {
     
     std::vector< ImageND> all_images;
 
-    for(int n = 0; n < 100; n++){
-        std::string inputDir_num = inputDir + "\\" + std::to_string(n);
+    if(ndata != 1){
+        for(int n = 0; n < ndata; n++){
+            std::string inputDir_num = inputDir + "\\" + std::to_string(n);
+            // std::string inputDir_num = inputDir + "\\";
+            std::string outputDir = inputDir_num + "\\Basic_Preparation_ZSC";
+            std::string outputDir_ZSC = outputDir + "\\FFC";
+
+            // Load image
+            ImageND original_img(width, height, depth);
+            loadImageAuto(inputDir_num, original_img, bitDepth, true);
+
+            ImageND img = crop(original_img, cx0, cy0, 0, cx, cy, cz);
+            
+
+
+            // Apply flat-field correction
+            // apply_linear_ffc(img, calibrationDir + "\\gain.raw", calibrationDir + "\\offset.raw");
+
+            //  Parallelize the inner loop
+            #pragma omp parallel for
+            for(int i = 0;i < img.depth; ++i){
+                ImageND slice = img.crop(0, 0, i, img.width, img.height, 1);
+                
+                apply_linear_ffc(slice, cropped_gain_path, cropped_offset_path);
+
+                //Need to copy back to the main image. This is also thread safe because each slice is processed by a single thread
+                for(int y = 0; y < cy; ++y){
+                    for(int x = 0; x < cx; ++x){
+                        img.at(x, y, i) = slice.at(x, y, 0);
+                    }
+                }
+            }
+            zaxis_shading_correction(img);
+            makeDirectory(outputDir_ZSC);
+            saveImageAuto(outputDir_ZSC, img, 32, false);
+        }
+        
+    }else{
+        
+        std::string inputDir_num = inputDir + "\\";
         // std::string inputDir_num = inputDir + "\\";
         std::string outputDir = inputDir_num + "\\Basic_Preparation_ZSC";
         std::string outputDir_ZSC = outputDir + "\\FFC";
 
         // Load image
         ImageND original_img(width, height, depth);
-        loadImageAuto(inputDir_num, original_img, 8, false);
+        loadImageAuto(inputDir_num, original_img, bitDepth, true);
 
         ImageND img = crop(original_img, cx0, cy0, 0, cx, cy, cz);
-        
 
 
         // Apply flat-field correction
@@ -105,15 +143,10 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-
-
-
-
         zaxis_shading_correction(img);
 
         makeDirectory(outputDir_ZSC);
         saveImageAuto(outputDir_ZSC, img, 32, false);
-        
     }
 
 

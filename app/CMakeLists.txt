@@ -112,6 +112,7 @@ add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
 add_executable(ImageToCluster ../ImageToCluster.cpp)
 add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
 add_executable(BT_merge ../BT_merge.cpp)
+add_executable(BT_merge_robast ../BT_merge_robast.cpp)
 # add_executable(BTRanking ../BTRanking.cpp)
 add_executable(Deconvolution ../Deconvolution.cpp)
 add_executable(MagnitudeAnalysis ../MagnitudeAnalysis.cpp)
@@ -122,7 +123,7 @@ add_executable(AnalizeCluster ../Analizecluster.cpp)
 add_executable(CreatePSF ../CreatePSF.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES CreatePSF AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
+set(EXECUTABLES CreatePSF AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BT_merge_robast Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib

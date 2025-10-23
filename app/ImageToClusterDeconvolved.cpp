@@ -142,6 +142,8 @@ void main(int argc, char* argv[]) {
         std::string outputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\\" 
                               + std::to_string(idx);
 
+
+        
         ImageND input(width, height, depth);
         loadImageAuto(inputDir, input, 32, true);
         invert(input);

@@ -102,7 +102,7 @@ int main(int argc, char* argv[]) {
 
     double xscale = 1.0;
     double yscale = 1.0;
-    double zscale = 0.70 / 0.1;
+    double zscale = 0.50 / 0.1;
     
     ImageND downsampledPSF = downsample3D(psfImage, xscale, yscale, zscale);
 
@@ -160,7 +160,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    std::string downsampledpsfDir = psfDir + "\\pitch720nm";
+    std::string downsampledpsfDir = psfDir + "\\pitch500nm";
     makeDirectory(downsampledpsfDir);
     saveImageAuto(downsampledpsfDir, downsampledPSF, 32, false);
 
