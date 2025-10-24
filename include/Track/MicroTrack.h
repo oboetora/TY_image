@@ -88,7 +88,7 @@ public:
 bool Refit(std::vector<MicroTrack>& tracks, float borderz = 0.0f);
 bool JustRefit(std::vector<MicroTrack>& tracks);
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz);
-
+bool Refit_LocalZPeak(std::vector<MicroTrack>& tracks);
     
 
 float calcDistance(const MicroTrack& tr1, const MicroTrack& tr2, float centerofbase);

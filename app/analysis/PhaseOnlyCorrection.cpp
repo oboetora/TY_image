@@ -9,18 +9,6 @@
 #include "Image/RawIO.h"
 #include "Image/Crop.h"
 
-#include "Cluster/Cluster.h"
-#include "Cluster/Clustering.h"
-
-#include "SurfaceDetection/SurfaceDetection.h"
-#include "ClusterToPointCloud/ClusterToPointCloud.h"    
-
-#include "PointCloud/PointCloud.h"
-
-#include "Track/Track.h"
-#include "Track/Tracking.h"
-#include "Track/MicroTrack.h"
-#include "Track/BaseTrack.h"
 
 #include "NR3/NRMatrix.h"
 
@@ -29,10 +17,6 @@
 #include <fstream>
 #include <string>
 
-#include "TH1F.h"
-#include "TCanvas.h"
-#include "TFile.h"
-#include "TTree.h"
 
 std::string inputDirroot = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\";
 int width = 640;

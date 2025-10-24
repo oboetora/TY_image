@@ -74,20 +74,23 @@ int main(int argc, char* argv[]) {
             }
             //ロバスト平均を取る
             std::vector<Point2D> angles_for_robust_average;
+            std::vector<BaseTrack> basetracks_for_robust_average;
             for(auto &bt : bts){
-                if(std::fabs(bt.getTx() - bt.getTopMicroTrack().getTx()) < 0.02 &&
-                   std::fabs(bt.getTy() - bt.getTopMicroTrack().getTy()) < 0.02 &&
-                   std::fabs(bt.getTx() - bt.getBottomMicroTrack().getTx()) < 0.02 &&
-                   std::fabs(bt.getTy() - bt.getBottomMicroTrack().getTy()) < 0.02 &&
+                if(std::fabs(bt.getTx() - bt.getTopMicroTrack().getTx()) < 0.03 &&
+                   std::fabs(bt.getTy() - bt.getTopMicroTrack().getTy()) < 0.03 &&
+                   std::fabs(bt.getTx() - bt.getBottomMicroTrack().getTx()) < 0.03 &&
+                   std::fabs(bt.getTy() - bt.getBottomMicroTrack().getTy()) < 0.03 &&
                    bt.getTopMicroTrack().getPoints().size() > 5 &&
                    bt.getBottomMicroTrack().getPoints().size() > 5){
                     Point2D p = {bt.getTx(), bt.getTy()};
                     angles_for_robust_average.push_back(p);
+                    basetracks_for_robust_average.push_back(bt);
                 } else {
                     continue;
                 }
 
             }
+            saveBaseTracksToNtuple(basetracks_for_robust_average, basePath+"/" + std::to_string(i) +"/baseTracks_forRobustAverage.root");
             if(angles_for_robust_average.size() == 0){
                 std::cerr << "Warning: No valid BaseTracks for robust average in " << filepath << ". Skipping this file." << std::endl;
             }else{

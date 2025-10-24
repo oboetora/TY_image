@@ -191,6 +191,22 @@ bool JustRefit(std::vector<MicroTrack>& tracks){
     return true;
 }
 
+bool Refit_LocalZPeak(std::vector<MicroTrack>& tracks){
+    for(auto& mt : tracks){
+        std::vector<point>filteredPoints;
+        for(int i = 1; i< mt.points.size()-1;i++){
+            point prev = mt.points[i-1];
+            point curr = mt.points[i];
+            point next = mt.points[i+1];
+            if(curr.value > prev.value && curr.value > next.value){
+                filteredPoints.push_back(curr);
+            }
+        }
+        mt.points = filteredPoints;
+    }
+    JustRefit(tracks);
+}
+
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz){
     for(int i=0;i<tracks.size();i++){
         MicroTrack track = tracks[i];

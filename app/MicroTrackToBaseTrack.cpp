@@ -143,6 +143,10 @@ int main(int argc, char* argv[]) {
     //再フィット
     // Refit(loadedTopTracks, topBorder);
     // Refit(loadedBottomTracks, bottomBorder);
+    // Refit_LocalZPeak(loadedTopTracks);
+    // Refit_LocalZPeak(loadedBottomTracks);
+
+
 
     YoshimotoParams params;
     BaseTrackBuilder builder(5, params, 0.0f);

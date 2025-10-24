@@ -119,7 +119,7 @@ void main(int argc, char* argv[]) {
 
 
     // ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
-    ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
+    // ImageND recon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(topImage, kernelResized, epsilon, croppedNoise, signalSpectol);
 
     // ImageND recon = NRMatrix::deconvolve
 
@@ -131,10 +131,10 @@ void main(int argc, char* argv[]) {
 
     std::cout << "FFT ongoing..." << std::endl;
     std::cout << "kernel FFT..." << std::endl;
-    rlft3(m3FFTKernel, m3FFTKernel_speq, 1);
+    // rlft3(m3FFTKernel, m3FFTKernel_speq, 1);
     std::cout << "done." << std::endl;
     std::cout << "Noise FFT..." << std::endl;
-    rlft3(m3FFTNoise, m3FFTNoise_speq, 1);
+    // rlft3(m3FFTNoise, m3FFTNoise_speq, 1);
     std::cout << "done." << std::endl;
 
 

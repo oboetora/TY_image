@@ -12,8 +12,8 @@ set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\MicroTrack_candidateline_radius0.5_pos_ZPeakRefit\%%i"
-    set "OUTPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\BaseTrack_candidateline_radius0.5_pos_ZPeakRefit_GhostRejected\%%i"
+    set "INPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\MicroTrack_ZPeakRefit\%%i"
+    set "OUTPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\BaseTrack_ZpeakRefit\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (

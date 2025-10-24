@@ -12,8 +12,8 @@ set "dy=500"
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\%%i"
-    set "OUTPUT=!BASE!\Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0\MicroTrack_candidateline_radius0.5_pos_ZPeakRefit\%%i"
+    set "INPUT=!BASE!\Tracking\Cluster\%%i"
+    set "OUTPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\MicroTrack_ZPeakRefit\%%i"
 
     REM XPOS, YPOS を計算
     set /a XPOS=%%i %% 10 * %dx%
