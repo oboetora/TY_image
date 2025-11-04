@@ -465,6 +465,74 @@ void fft_deconvolve3d_Winner_NoiseImage_FFTKernel(Mat3DDoub& data, Mat3DDoub& FF
     }
 }
 
+void forward_fft3d_pocketfft(
+    const Mat3DDoub& data,
+    NRMat3d<Complex>& fft_data  // 結果を格納する行列（事前準備が必要）
+) {
+    // 1. 次元と形状の設定
+    Int N3 = data.dim1(); // z軸
+    Int N2 = data.dim2(); // y軸
+    Int N1 = data.dim3(); // x軸 (最も速く変わる次元)
+    Int N1_complex = N1 / 2 + 1;
+
+    // pocketfft用の形状
+    pocketfft::shape_t shape = { (size_t)N3, (size_t)N2, (size_t)N1 };
+    pocketfft::shape_t axes = { 0, 1, 2 }; // 3次元すべてを変換
+
+    // 2. ストライドの計算
+    pocketfft::stride_t stride_real = {
+        (size_t)(N2 * N1 * sizeof(Doub)),
+        (size_t)(N1 * sizeof(Doub)),
+        sizeof(Doub)
+    };
+    pocketfft::stride_t stride_complex = {
+        (size_t)(N2 * N1_complex * sizeof(Complex)),
+        (size_t)(N1_complex * sizeof(Complex)),
+        sizeof(Complex)
+    };
+
+    // 3. 順方向FFT (r2c: Real to Complex)
+    pocketfft::r2c(shape, stride_real, stride_complex, axes, pocketfft::FORWARD, &data[0][0][0], reinterpret_cast<Complex*>(&fft_data[0][0][0]), 1.0);
+}
+
+void inverse_fft3d_pocketfft(
+    const NRMat3d<Complex>& fft_data,
+    Mat3DDoub& out  // 結果を格納する行列（事前準備が必要）
+) {
+    // 1. 次元と形状の設定
+    Int N3 = fft_data.dim1(); // z軸
+    Int N2 = fft_data.dim2(); // y軸
+    Int N1_complex = fft_data.dim3(); // x軸 (最後の次元サイズ)
+    Int N1 = (N1_complex - 1) * 2;      // 元のサイズを復元
+
+    pocketfft::shape_t shape = { (size_t)N3, (size_t)N2, (size_t)N1 };
+    pocketfft::shape_t axes = { 0, 1, 2 };
+
+    // 2. ストライドの計算
+    pocketfft::stride_t stride_real = {
+        (size_t)(N2 * N1 * sizeof(Doub)),
+        (size_t)(N1 * sizeof(Doub)),
+        sizeof(Doub)
+    };
+    pocketfft::stride_t stride_complex = {
+        (size_t)(N2 * N1_complex * sizeof(Complex)),
+        (size_t)(N1_complex * sizeof(Complex)),
+        sizeof(Complex)
+    };
+
+    // 3. 逆方向FFT (c2r: Complex to Real)
+    pocketfft::c2r(shape, stride_complex, stride_real, axes, pocketfft::BACKWARD, reinterpret_cast<const Complex*>(&fft_data[0][0][0]), &out[0][0][0], 1.0);
+
+    // 4. スケーリング
+     double scale = 1.0 / (double(N1) * N2 * N3);
+    for (Int i = 0; i < N3; ++i) {
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N1; ++k) {
+                out[i][j][k] *= scale;
+            }
+        }
+    }
+}
 
 void fft_deconvolve3d_Winner_NoiseImage_pocketfft(
     const Mat3DDoub& data,

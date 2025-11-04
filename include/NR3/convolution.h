@@ -23,7 +23,15 @@ void fft_deconvolve(const VecDoub& data, const VecDoub& kernel, VecDoub& out, do
 void fft_convolve2d(MatDoub& data, MatDoub& kernel, MatDoub& out);
 void fft_deconvolve2d(MatDoub& data, MatDoub& kernel, MatDoub& out, double epsilon = 1e-12);
 
+void forward_fft3d_pocketfft(
+    const Mat3DDoub& data,
+    NRMat3d<Complex>& fft_data  // 結果を格納する行列（事前準備が必要）
+);
 
+void inverse_fft3d_pocketfft(
+    const NRMat3d<Complex>& fft_data,
+    Mat3DDoub& out  // 結果を格納する行列（事前準備が必要）
+);
 
 // 3D FFT畳み込み・逆畳み込み
 void fft_convolve3d(Mat3DDoub& data, Mat3DDoub& kernel, Mat3DDoub& out);

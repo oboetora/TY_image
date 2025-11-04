@@ -72,7 +72,7 @@ void main(int argc, char* argv[]) {
     int ch = 512;
     int x0 = (cw - width) / 2;
     int y0 = (ch - height) / 2;
-    int z0 = (cd - depth / 2) / 2;
+    int z0 = (cd - depth) / 2;
 
     int kw = 15, kh = 15, kd = 40; 
     ImageND kernel(kw, kh, kd);
@@ -157,7 +157,7 @@ void main(int argc, char* argv[]) {
         ImageND expanded_croppedImage = crop(croppedImage, -x0, -y0, -z0, cw, ch, cd);
 
         // ImageND expanded_cropped_recon_image = NRMatrix::deconvolve3D_Winner_NoiseImage(expanded_croppedImage, kernelResized, epsilon, croppedNoise, signalSpectol);
-        ImageND expanded_cropped_recon_image = NRMatrix::deconvolve3D_Winner_NoiseImage(expanded_croppedImage, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
+        ImageND expanded_cropped_recon_image = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(expanded_croppedImage, kernelResized, epsilon, croppedNoise, signalSpectol);
         std::cout << "Deconvolution completed" << std::endl;
         
 
