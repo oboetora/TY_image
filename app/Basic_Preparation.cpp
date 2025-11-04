@@ -43,7 +43,7 @@ std::string calibrationDir = "C:\\Scanning\\Calibration\\10bit\\FFC\\";
 
 int width = 1280;
 int height = 1024;
-int depth =230;
+int depth =563;
 
 int bitDepth = 10;
 int ndata = 1;
@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
     ImageND offset(width ,height, 1);
     loadImageAuto(calibrationDir + "\\offset.raw", offset, 32, false);
 
-    int cx = 640, cy = 512, cz = depth;
+    int cx = 1024, cy = 1024, cz = depth;
     int cx0 = (width - cx) / 2;
     int cy0 = (height - cy) / 2;
     int cz0 = (depth - cz) / 2;
@@ -92,7 +92,7 @@ int main(int argc, char* argv[]) {
 
             // Apply flat-field correction
             // apply_linear_ffc(img, calibrationDir + "\\gain.raw", calibrationDir + "\\offset.raw");
-
+            std::cout << "Start FFT for dataset " << n << std::endl;
             //  Parallelize the inner loop
             #pragma omp parallel for
             for(int i = 0;i < img.depth; ++i){
@@ -107,9 +107,12 @@ int main(int argc, char* argv[]) {
                     }
                 }
             }
+            std::cout << "FFC complete, Start Zaxis shading correction" << std::endl;
             zaxis_shading_correction(img);
+            std::cout << "Complete. data saving..." << std::endl;
             makeDirectory(outputDir_ZSC);
             saveImageAuto(outputDir_ZSC, img, 32, false);
+            std::cout << "Finish dataset " << n << std::endl;
         }
         
     }else{
@@ -189,6 +192,7 @@ void zaxis_shading_correction(ImageND& images) {
                       / backgrounds.size();
 
     // 補正（スケーリング方式）
+    #pragma omp parallel for
     for (size_t i = 0; i < images.depth; i++) {
         float scale = global_bg / backgrounds[i];
         

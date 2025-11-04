@@ -533,7 +533,6 @@ void inverse_fft3d_pocketfft(
         }
     }
 }
-
 void fft_deconvolve3d_Winner_NoiseImage_pocketfft(
     const Mat3DDoub& data,
     const Mat3DDoub& kernel,
@@ -542,102 +541,133 @@ void fft_deconvolve3d_Winner_NoiseImage_pocketfft(
     double epsilon,
     double signalSpectol
 ) {
-    // 1. 次元と形状の設定
-    // nr3.hのMat3DDoubは (dim1, dim2, dim3) の順でアクセス
-    // ユーザーコードに基づき、N3, N2, N1とマッピングする
-    Int N3 = data.dim1(); // z軸
-    Int N2 = data.dim2(); // y軸
-    Int N1 = data.dim3(); // x軸 (最も速く変わる次元)
-    std::cout << "Dimensions: N3=" << N3 << " (planes), N2=" << N2 << " (rows), N1=" << N1 << " (cols)" << std::endl;
-
-    // r2c変換後の最後の次元サイズ (N1/2 + 1)
+    // 1. 次元と形状の設定 (以前と同様)
+    Int N3 = data.dim1();
+    Int N2 = data.dim2();
+    Int N1 = data.dim3();
     Int N1_complex = N1 / 2 + 1;
 
-    // pocketfft用の形状と軸
     pocketfft::shape_t shape = { (size_t)N3, (size_t)N2, (size_t)N1 };
-    pocketfft::shape_t axes = { 0, 1, 2 }; // 3次元すべてを変換
+    pocketfft::shape_t axes = { 0, 1, 2 };
 
-    // 2. 周波数領域データを格納するためのコンテナを準備
+    // 2. 周波数領域データを格納するためのコンテナを準備 (ここではローカルで作成)
     NRMat3d<Complex> fft_data(N3, N2, N1_complex);
     NRMat3d<Complex> fft_kernel(N3, N2, N1_complex);
     NRMat3d<Complex> fft_noise(N3, N2, N1_complex);
 
-    // 3. ストライドの計算 (ダイレクト法のために重要)
-    // 入力(Doub)と出力(Complex)のメモリレイアウトをpocketfftに伝える
-    pocketfft::stride_t stride_real = {
-        (size_t)(N2 * N1 * sizeof(Doub)),
-        (size_t)(N1 * sizeof(Doub)),
-        sizeof(Doub)
-    };
-    pocketfft::stride_t stride_complex = {
-        (size_t)(N2 * N1_complex * sizeof(Complex)),
-        (size_t)(N1_complex * sizeof(Complex)),
-        sizeof(Complex)
-    };
-
-    // 4. 順方向FFT (r2c: Real to Complex)
+    // 3. 順方向FFT (関数を呼び出し)
     std::cout << "FFT on going..." << std::endl;
-    // data -> fft_data
-    pocketfft::r2c(shape, stride_real, stride_complex, axes, pocketfft::FORWARD, &data[0][0][0], reinterpret_cast<Complex*>(&fft_data[0][0][0]), 1.0);
+    forward_fft3d_pocketfft(data, fft_data);
     std::cout << "Data FFT complete" << std::endl;
-    // kernel -> fft_kernel
-    pocketfft::r2c(shape, stride_real, stride_complex, axes, pocketfft::FORWARD, &kernel[0][0][0], reinterpret_cast<Complex*>(&fft_kernel[0][0][0]), 1.0);
+    forward_fft3d_pocketfft(kernel, fft_kernel);
     std::cout << "Kernel FFT complete" << std::endl;
-    // noiseImage -> fft_noise
-    pocketfft::r2c(shape, stride_real, stride_complex, axes, pocketfft::FORWARD, &noiseImage[0][0][0], reinterpret_cast<Complex*>(&fft_noise[0][0][0]), 1.0);
+    forward_fft3d_pocketfft(noiseImage, fft_noise);
     std::cout << "Noise image FFT complete" << std::endl;
 
-
-    // 5. 周波数領域でのWienerデコンボリューション
-    // G = (H* F) / (|H|^2 + |N|^2/S)  ここで H*はHの複素共役
-    // これを変形すると F_est = G / H = G * H* / |H|^2
-    // F_est = (H* F) / (|H|^2 + |N|^2/S) * H* / |H|^2 とはならない。
-    // F_est = G / H = (F * H*) / (|H|^2 + |N|^2/S)
+    // 4. 周波数領域でのWienerデコンボリューション (以前と同様)
     std::cout << "Calculating deconvolution in frequency domain..." << std::endl;
     for (Int i = 0; i < N3; ++i) {
         for (Int j = 0; j < N2; ++j) {
             for (Int k = 0; k < N1_complex; ++k) {
-                Complex& F = fft_data[i][j][k];   // データ (F)
-                Complex& H = fft_kernel[i][j][k]; // カーネル (H)
-                Complex& N = fft_noise[i][j][k];  // ノイズ (N)
+                Complex& F = fft_data[i][j][k];
+                Complex& H = fft_kernel[i][j][k];
+                Complex& N = fft_noise[i][j][k];
 
-                // パワースペクトル (|H|^2, |N|^2) を計算
-                // std::norm(z) は z.real()*z.real() + z.imag()*z.imag() を返す
                 double H_mag2 = std::norm(H);
                 double N_mag2 = std::norm(N);
 
-                // Wienerフィルタのノイズ項
                 double noise_term = N_mag2 / signalSpectol;
 
-                // デコンボリューションの分母
                 double denominator = H_mag2 + noise_term;
 
                 if (denominator < epsilon) {
                     F = Complex(0.0, 0.0);
                 } else {
-                    // 複素数除算: F_est = F * conj(H) / (|H|^2 + noise_term)
                     F = (F * std::conj(H)) / denominator;
                 }
             }
         }
     }
 
-    // 6. 逆方向FFT (c2r: Complex to Real)
-    std::cout << "Inverse FFT on going..." << std::endl;
-    // 結果は直接 'out' 行列に書き込む
-    // この時点ではスケーリングされていない
-    pocketfft::c2r(shape, stride_complex, stride_real, axes, pocketfft::BACKWARD, reinterpret_cast<const Complex*>(&fft_data[0][0][0]), &out[0][0][0], 1.0);
+    // 5. 逆方向FFT (関数を呼び出し)
+     std::cout << "Inverse FFT on going..." << std::endl;
+     Mat3DDoub temp_out(N3, N2, N1);  // tempory image for c2r inverse FFT
+    inverse_fft3d_pocketfft(fft_data, temp_out);
     std::cout << "Inverse FFT complete" << std::endl;
 
-    // 7. スケーリング
-    // pocketfftは正規化を行わないため、手動でスケールを調整する
+    // 6. スケーリング (以前と同様)
     double scale = 1.0 / (double(N1) * N2 * N3);
     for (Int i = 0; i < N3; ++i) {
         for (Int j = 0; j < N2; ++j) {
             for (Int k = 0; k < N1; ++k) {
-                out[i][j][k] *= scale;
+                out[i][j][k] = temp_out[i][j][k] * scale;
             }
         }
     }
+
     std::cout << "Deconvolution finished." << std::endl;
+}
+
+void fft_deconvolve3d_Winner_NoiseImage_pocketfft_outputFFT(
+    const Mat3DDoub& data,
+    const Mat3DDoub& kernel,
+    const Mat3DDoub& noiseImage,
+    Mat3DDoub& out,
+    double epsilon,
+    double signalSpectol,
+    NRMat3d<Complex>& fft_data,
+    NRMat3d<Complex>& fft_kernel,
+    NRMat3d<Complex>& fft_noise
+) {
+    // 1. 次元と形状の設定
+    Int N3 = data.dim1();
+    Int N2 = data.dim2();
+    Int N1 = data.dim3();
+    Int N1_complex = N1 / 2 + 1;
+
+    if (fft_data.dim1() != N3 || fft_data.dim2() != N2 || fft_data.dim3() != N1_complex)
+      throw runtime_error("fft_data size is not correct");
+    if (fft_kernel.dim1() != N3 || fft_kernel.dim2() != N2 || fft_kernel.dim3() != N1_complex)
+      throw runtime_error("fft_kernel size is not correct");
+    if (fft_noise.dim1() != N3 || fft_noise.dim2() != N2 || fft_noise.dim3() != N1_complex)
+      throw runtime_error("fft_noise size is not correct");
+
+    // 2. 順方向FFT (関数を呼び出し)
+    std::cout << "FFT on going..." << std::endl;
+    forward_fft3d_pocketfft(data, fft_data);
+    std::cout << "Data FFT complete" << std::endl;
+    forward_fft3d_pocketfft(kernel, fft_kernel);
+    std::cout << "Kernel FFT complete" << std::endl;
+    forward_fft3d_pocketfft(noiseImage, fft_noise);
+    std::cout << "Noise image FFT complete" << std::endl;
+
+    // 3. 周波数領域でのWienerデコンボリューション
+    std::cout << "Calculating deconvolution in frequency domain..." << std::endl;
+    for (Int i = 0; i < N3; ++i) {
+        for (Int j = 0; j < N2; ++j) {
+            for (Int k = 0; k < N1_complex; ++k) {
+                Complex& F = fft_data[i][j][k];
+                Complex& H = fft_kernel[i][j][k];
+                Complex& N = fft_noise[i][j][k];
+
+                double H_mag2 = std::norm(H);
+                double N_mag2 = std::norm(N);
+
+                double noise_term = N_mag2 / signalSpectol;
+
+                double denominator = H_mag2 + noise_term;
+
+                if (denominator < epsilon) {
+                    F = Complex(0.0, 0.0);
+                } else {
+                    F = (F * std::conj(H)) / denominator;
+                }
+            }
+        }
+    }
+
+    // 4. 逆方向FFT (関数を呼び出し)
+     std::cout << "Inverse FFT on going..." << std::endl;
+    inverse_fft3d_pocketfft(fft_data, out);
+    std::cout << "Inverse FFT complete" << std::endl;
 }

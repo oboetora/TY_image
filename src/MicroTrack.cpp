@@ -205,6 +205,7 @@ bool Refit_LocalZPeak(std::vector<MicroTrack>& tracks){
         mt.points = filteredPoints;
     }
     JustRefit(tracks);
+    return true;
 }
 
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz){

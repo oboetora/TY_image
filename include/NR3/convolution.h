@@ -46,3 +46,15 @@ void fft_deconvolve3d_Winner_NoiseImage(Mat3DDoub& data, Mat3DDoub& kernel, Mat3
 void fft_deconvolve3d_Winner_NoiseImage_FFTKernel(Mat3DDoub& data, Mat3DDoub& FFT_kernel, Mat3DDoub& out, double epsilon, Mat3DDoub& FFT_noiseImage, double signalSpectol);
 
 void fft_deconvolve3d_Winner_NoiseImage_pocketfft(const Mat3DDoub& data, const Mat3DDoub& kernel, const Mat3DDoub& noiseImage, Mat3DDoub& out, double epsilon, double signalSpectol);
+
+void fft_deconvolve3d_Winner_NoiseImage_pocketfft_outputFFT(
+    const Mat3DDoub& data,
+    const Mat3DDoub& kernel,
+    const Mat3DDoub& noiseImage,
+    Mat3DDoub& out,
+    double epsilon,
+    double signalSpectol,
+    NRMat3d<Complex>& fft_data,
+    NRMat3d<Complex>& fft_kernel,
+    NRMat3d<Complex>& fft_noise
+);
