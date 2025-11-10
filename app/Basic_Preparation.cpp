@@ -38,14 +38,14 @@
 #include <span>
 #include <omp.h> // Include OpenMP header
 
-std::string inputDir = "G:\\default\\Sylicon";
+std::string inputDir = "G:\\Deconvolution\\NoisePattern\\";
 std::string calibrationDir = "C:\\Scanning\\Calibration\\10bit\\FFC\\";
 
 int width = 1280;
 int height = 1024;
 int depth =563;
 
-int bitDepth = 10;
+int bitDepth = 8;
 int ndata = 1;
 
 
@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
     ImageND offset(width ,height, 1);
     loadImageAuto(calibrationDir + "\\offset.raw", offset, 32, false);
 
-    int cx = 1024, cy = 1024, cz = depth;
+    int cx = 1280, cy = 1024, cz = depth;
     int cx0 = (width - cx) / 2;
     int cy0 = (height - cy) / 2;
     int cz0 = (depth - cz) / 2;
@@ -193,7 +193,7 @@ void zaxis_shading_correction(ImageND& images) {
 
     // 補正（スケーリング方式）
     #pragma omp parallel for
-    for (size_t i = 0; i < images.depth; i++) {
+    for (int i = 0; i < images.depth; i++) {
         float scale = global_bg / backgrounds[i];
         
         for (size_t j = 0; j < N; j++) {

@@ -4,7 +4,7 @@
 #include <iostream>
 #include <string>
 #include <cmath>
-#include <iostream>
+#include <chrono>
 
 #ifndef M_PI
 #define M_PI 3.141592653589793
@@ -92,5 +92,29 @@ inline bool makeDirectory(const std::string& path) {
     return true;
 }
 
+
+
+class Timer {
+public:
+    using Time = std::chrono::time_point<std::chrono::high_resolution_clock>;
+    using Duration = std::chrono::microseconds;
+
+    Timer() : start_(std::chrono::high_resolution_clock::now()) {}
+
+    Time GetTime() const {
+        return std::chrono::high_resolution_clock::now();
+    }
+
+    static long long GetDurationMicroseconds(const Time& start, const Time& end) {
+        return std::chrono::duration_cast<Duration>(end - start).count();
+    }
+
+    static double GetDurationSeconds(const Time& start, const Time& end) {
+      return std::chrono::duration<double>(end - start).count();
+    }
+
+private:
+    Time start_;
+};
 
 #endif //UTILITY_H

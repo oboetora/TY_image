@@ -533,6 +533,7 @@ void inverse_fft3d_pocketfft(
         }
     }
 }
+
 void fft_deconvolve3d_Winner_NoiseImage_pocketfft(
     const Mat3DDoub& data,
     const Mat3DDoub& kernel,

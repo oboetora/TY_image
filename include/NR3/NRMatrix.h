@@ -31,3 +31,4 @@ public:
     static ImageND fft3D(const ImageND& img);
     static ImageND ifft3D(const ImageND& spectrum);
 };
+

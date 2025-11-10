@@ -65,3 +65,6 @@ add_executable(ffc_test
 target_link_libraries(ffc_test PRIVATE ${ROOT_LIBRARIES})
 target_link_options(ffc_test PRIVATE -lstdc++fs)
 
+add_subdirectory(Complex3DArray)
+add_subdirectory(ConvolutionManipulator)
+
