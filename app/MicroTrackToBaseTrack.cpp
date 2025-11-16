@@ -23,6 +23,18 @@
 #include "utility.h"
 #include "Config.h"
 
+struct StageRec {
+    std::string time;
+    int id;
+    float x;
+    float y;
+    float z;
+};
+
+
+StageRec GetStageReco(const std::string& filename, int targetID);
+
+
 inline std::unordered_map<std::string, float> loadSurfaceData(const std::string& filename) {
     std::unordered_map<std::string, float> surfaceData;
     std::ifstream file(filename);
@@ -63,7 +75,9 @@ int main(int argc, char* argv[]) {
         ("i,input", "Input directory", cxxopts::value<std::string>())
         ("o,output", "Output directory", cxxopts::value<std::string>())
         ("c,config", "Config file", cxxopts::value<std::string>()->default_value(defaultConfigFile))
+        ("s,stagefilepath", "Stage file path", cxxopts::value<std::string>())
         ("save-config", "Save configuration to file")
+        ("view, numberofview", "Number of view", cxxopts::value<int>())
         ("h,help", "Show help");
 
     auto result = options.parse(argc, argv);
@@ -84,10 +98,22 @@ int main(int argc, char* argv[]) {
     // 初期化
     std::string inputDir = getOr("input", "");
     std::string outputDir = getOr("output", inputDir + "/NewLib");
+    int nview = 0;
 
     // コマンドライン引数で上書き
     if (result.count("input")) inputDir = result["input"].as<std::string>();
     if (result.count("output")) outputDir = result["output"].as<std::string>();
+    if(result.count("view")) nview = result["numberofview"].as<int>();
+
+
+    std::string stagefilepath = inputDir ;
+    if(result.count("stagefilepath")) stagefilepath = result["stagefilepath"].as<std::string>();
+
+    StageRec stg = GetStageReco(stagefilepath+ std::string("\\StageLog.csv"), nview);
+    float globalxoffset = stg.x;
+    float globalyoffset = stg.y;
+
+    std::cout << "NVIEW: " << nview << ", offset: " << globalxoffset << " " << globalyoffset << std::endl;
 
     if (!makeDirectory(outputDir)) {
         std::cerr << "[ERROR] Failed to create output directory." << std::endl;
@@ -214,7 +240,53 @@ int main(int argc, char* argv[]) {
 
     // ベーストラックを保存
     std::string baseTrackFilename = outputDir + "\\baseTracks.root";
-    saveBaseTracksToNtuple(baseTracks, baseTrackFilename);
+    saveBaseTracksToNtuple(baseTracks, baseTrackFilename, globalxoffset, globalyoffset);
     std::cout << "Base tracks saved to: " << baseTrackFilename << std::endl;
 
+}
+
+
+
+StageRec GetStageReco(const std::string& filename, int targetID) {
+    std::ifstream file(filename);
+    StageRec record;
+
+    if (!file.is_open()) {
+        std::cerr << "Error: failed to open " << filename << std::endl;
+        return record;
+    }
+
+    std::string line;
+    int lineNum = 0;
+    while (std::getline(file, line)) {
+        ++lineNum;
+        if (line.empty()) continue;
+
+        // 最初の2行（ヘッダ行）はスキップ
+        if (lineNum <= 2) continue;
+
+        std::stringstream ss(line);
+        std::string timeStr, idStr, xStr, yStr, zStr;
+
+        // CSVをカンマで分割
+        if (!std::getline(ss, timeStr, ',')) continue;
+        if (!std::getline(ss, idStr, ',')) continue;
+        if (!std::getline(ss, xStr, ',')) continue;
+        if (!std::getline(ss, yStr, ',')) continue;
+        if (!std::getline(ss, zStr, ',')) continue;
+
+        int id = std::stoi(idStr);
+        if (id == targetID) {
+            
+            record.time = timeStr;
+            record.id = id;
+            record.x = std::stod(xStr);
+            record.y = std::stod(yStr);
+            record.z = std::stod(zStr);
+            return record;  // 見つかったら即return
+        }
+    }
+
+    // 見つからなかった場合
+    return record;
 }

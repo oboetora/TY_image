@@ -3,7 +3,8 @@ project(ImageLib VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 # Find OpenMP
 find_package(OpenMP REQUIRED)
 if (OpenMP_FOUND)
@@ -32,6 +33,7 @@ if (DEFINED ENV{ROOTSYS})
         libRIO.lib
         libGpad.lib
         libGraf.lib
+        libPhysics.lib
     )
 
     # リンカオプション
@@ -42,6 +44,22 @@ if (DEFINED ENV{ROOTSYS})
 else()
     message(STATUS "ROOTSYS environment variable not defined. Building without ROOT support.")
 endif()
+
+
+# CUDA Toolkit を検索 (cuFFT と CUDA を明示的に要求)
+find_package(CUDA REQUIRED COMPONENTS cudart cufft)
+message(STATUS "CUDA Toolkit found: ${CUDA_TOOLKIT_ROOT_DIR}")
+message(STATUS "CUDA_LIBRARIES: ${CUDA_LIBRARIES}")
+message(STATUS "CUDA_cuFFT_LIBRARY: ${CUDA_cufft_LIBRARY}")
+message(STATUS "CUDA_CUDA_LIBRARY: ${CUDA_CUDA_LIBRARY}")
+set(CUDA_NVCC_FLAGS "${CUDA_NVCC_FLAGS} -allow-unsupported-compiler -std=c++17")
+message(STATUS "CUDA_NVCC_FLAGS: ${CUDA_NVCC_FLAGS}")
+
+include_directories(
+    ${CMAKE_SOURCE_DIR}/../../include
+    ${CUDA_INCLUDE_DIRS}
+)
+
 
 # ヘッダファイルの場所
 include_directories(
@@ -93,6 +111,23 @@ set(NR3_SOURCES
     ../src/NR3/fourier_ndim.cpp
 )
 
+set(FFT_SOURCES
+    ../src/FFT/CuFFTWrapper.cpp
+)
+
+set(CUDAIMAGELIB_SOURCES
+    ../src/CUImageND.cpp
+)
+
+set(CUDA_KERNELS_SOURCES
+    ../src/CUDA/CUImageKernel.cu
+    ../src/FFT/CUDAConvKernel.cu
+)
+
+set(CONVOLUTION_SOURCES
+    ../src/FFT/CUDAConvolutionManipulator.cpp
+)
+
 
 add_library(AlgorithmListLib STATIC ${ALGORITHM_SOURCES})
 add_library(LineDetectionLib STATIC ${LINEDETECTION_SOURCES})
@@ -105,26 +140,32 @@ add_library(PCLLib STATIC ${PCLLIB_SOURCES})
 add_library(MicroTrackLib STATIC ${MICROTRACK_SOURCES})
 add_library(BaseTrackLib STATIC ${BASETRACK_SOURCES})
 add_library(NR3Lib STATIC ${NR3_SOURCES})
+CUDA_ADD_LIBRARY(CUDAKernelLib STATIC ${CUDA_KERNELS_SOURCES})
+add_library(CUDAImageLib STATIC ${CUDAIMAGELIB_SOURCES})
+add_library(FFTLib STATIC ${FFT_SOURCES})
+add_library(ConvolutionLib STATIC ${CONVOLUTION_SOURCES})
 
 # テスト実行ファイルを作成
 # add_executable(Tracking_MT ../Tracking_MT.cpp)
-add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
-add_executable(ImageToCluster ../ImageToCluster.cpp)
+# add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
+# add_executable(ImageToCluster ../ImageToCluster.cpp)
 add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
 add_executable(BT_merge ../BT_merge.cpp)
 add_executable(BT_merge_robast ../BT_merge_robast.cpp)
 # add_executable(BTRanking ../BTRanking.cpp)
-add_executable(Deconvolution ../Deconvolution.cpp)
-add_executable(MagnitudeAnalysis ../MagnitudeAnalysis.cpp)
-add_executable(CalcurateFFCParam ../CalcurateFFCParam.cpp)
-add_executable(Basic_Preparation ../Basic_Preparation.cpp)
+# add_executable(Deconvolution ../Deconvolution.cpp)
+# add_executable(MagnitudeAnalysis ../MagnitudeAnalysis.cpp)
+# add_executable(CalcurateFFCParam ../CalcurateFFCParam.cpp)
+# add_executable(Basic_Preparation ../Basic_Preparation.cpp)
 add_executable(ImageToClusterDeconvolved ../ImageToClusterDeconvolved.cpp)
-add_executable(AnalizeCluster ../Analizecluster.cpp)
-add_executable(CreatePSF ../CreatePSF.cpp)
+# add_executable(AnalizeCluster ../Analizecluster.cpp)
+# add_executable(CreatePSF ../CreatePSF.cpp)
 add_executable(ImageToBT ../ImageToBT.cpp)
 
 # すべての実行ファイルにライブラリをリンク
-set(EXECUTABLES CreatePSF ImageToBT AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BT_merge_robast Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
+# set(EXECUTABLES CreatePSF ImageToBT AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BT_merge_robast Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
+
+set(EXECUTABLES ImageToBT MicroTrackToBaseTrack BT_merge BT_merge_robast ImageToClusterDeconvolved )
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib
@@ -136,6 +177,13 @@ foreach(TARGET ${EXECUTABLES})
         AlgorithmListLib
         LineDetectionLib
         NR3Lib
+        CUDAImageLib
+        CUDAKernelLib
+        ${CUDA_LIBRARIES}
+        ${CUDA_cufft_LIBRARY}  # cuFFT ライブラリ
+        ${CUDA_CUDA_LIBRARY}  # CUDA ライブラリ
+        ConvolutionLib
+        FFTLib
         ${ROOT_LIBS}
     )
     if (OpenMP_FOUND)

@@ -69,7 +69,7 @@ public:
     ) const;
 };
 
-void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename);
+void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename, float globalxoffset, float globalyoffset);
 std::vector<BaseTrack> loadBaseTracksFromNtuple(const std::string& filename);
 
 

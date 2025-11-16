@@ -36,9 +36,9 @@
 
 
 
-int width = 640;
-int height = 512;
-int depth = 573;
+int width = 1280;
+int height = 1024;
+int depth = 800;
 float xpitch = 0.27f;
 float ypitch = 0.27f;
 float zpitch = 0.72f;
@@ -55,7 +55,7 @@ int filter_size = 5; // ガウシアンフィルタのサイズ
 float threshold = 0.15f;
 
 
-std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\58\\Basic_Preparation_ZSC\\FFC";
+// std::string inputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\58\\Basic_Preparation_ZSC\\FFC";
 std::string outputDir= "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Deconv_100average_singlePSF_test\\58";
 std::string kernelDir = "G:\\PSF\\RepeatMeasure\\sample1_Center_100nmpitch\\Average\\extractedPSF\\0\\pitch720nm";
 std::string noiseDir = "G:\\Deconvolution\\NoisePattern\\Basic_Preparation_ZSC\\FFC\\";
@@ -70,9 +70,9 @@ void ShiftCenter(ImageND& input);
 
 
 void main(int argc, char* argv[]) {
-    int cd = 256;
-    int cw = 512;
-    int ch = 512;
+    int cd = 400;
+    int cw = 1280;
+    int ch = 1024;
     int x0 = (cw - width) / 2;
     int y0 = (ch - height) / 2;
     int z0 = (cd - depth / 2) / 2;
@@ -113,37 +113,45 @@ void main(int argc, char* argv[]) {
 
     ImageND noiseImage(width, height, depth);
     loadImageAuto(noiseDir, noiseImage, 32, true);
-    ImageND croppedNoise = crop(noiseImage, x0, y0, z0, cw, ch, cd);
+    ImageND croppedNoise(cw,ch,cd);
+    cropInPlace(noiseImage, croppedNoise, x0,y0,z0);
     invert(croppedNoise);
 
-    // MatDoub m3FFTKernel_speq(kernelResized.depth,2*kernelResized.height,0.0);
-    // MatDoub m3FFTNoise_speq(croppedNoise.depth, 2*croppedNoise.height, 0.0);
+    MatDoub m3FFTKernel_speq(kernelResized.depth,2*kernelResized.height,0.0);
+    MatDoub m3FFTNoise_speq(croppedNoise.depth, 2*croppedNoise.height, 0.0);
     
-    // Mat3DDoub m3FFTKernel = NRMatrix::imageNDToMat3DDoub(kernelResized);
-    // Mat3DDoub m3FFTNoise = NRMatrix::imageNDToMat3DDoub(croppedNoise);
+    Mat3DDoub m3FFTKernel = NRMatrix::imageNDToMat3DDoub(kernelResized);
+    Mat3DDoub m3FFTNoise = NRMatrix::imageNDToMat3DDoub(croppedNoise);
 
-    // std::cout << "FFT ongoing..." << std::endl;
-    // std::cout << "kernel FFT..." << std::endl;
+    std::cout << "FFT ongoing..." << std::endl;
+    std::cout << "kernel FFT..." << std::endl;
+
+    // Timer timer;
+    // Timer::Time KernelFFTStart = timer.GetTime();
     // rlft3(m3FFTKernel, m3FFTKernel_speq, 1);
+    // Timer::Time KernelFFTEnd = timer.GetTime();
+    // double duration_s = Timer::GetDurationSeconds(KernelFFTStart, KernelFFTEnd);
+    // std::cout << "FFT took time; " << duration_s << " sec" << std::endl;
+
     // std::cout << "done." << std::endl;
     // std::cout << "Noise FFT..." << std::endl;
     // rlft3(m3FFTNoise, m3FFTNoise_speq, 1);
     // std::cout << "done." << std::endl;
 
 
-    for (int idx = 0; idx < 10; ++idx) {
+    for (int idx = 0; idx < 1; ++idx) {
         ImageND kernel_copy = kernelResized; // コピーを作成
         ImageND noise_copy = croppedNoise;
         std::cout << "Processing index " << idx << std::endl;
 
         // まずは画像をロード******************************************************************
-        std::string inputDir  = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\" 
+        std::string inputDir  = "G:\\Scanning\\D23_M3_pl002_10bit\\" 
                               + std::to_string(idx) 
-                              + "\\Basic_Preparation_ZSC\\FFC";
-        std::string outputDir = "G:\\Scanning\\D2023_M3_pl002_re_rescan\\Deconv_pocketFFT_100average_singlePSF_S6000_afterMedian_cutoff1.0\\" 
+                              + "\\Output\\FFC_ZSC";
+        std::string outputDir = "G:\\Scanning\\D23_M3_pl002_10bit\\PreviousAlgorithm\\" 
                               + std::to_string(idx);
 
-
+        makeDirectory(outputDir);
         
         ImageND input(width, height, depth);
         loadImageAuto(inputDir, input, 32, true);
@@ -161,13 +169,17 @@ void main(int argc, char* argv[]) {
         std::cout << "Input image size: " << expandedTop.width << "x" << expandedTop.height << "x" << expandedTop.depth << std::endl;
 
         
+        Timer timer;
+        Timer::Time DeconvStart = timer.GetTime();
 
         // ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedTop, kernelResized, epsilon, croppedNoise, signalSpectol);
         // ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedTop, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
         // ImageND bottomrecon = NRMatrix::deconvolve3D_Winner_NoiseImage(expandedBottom, m3FFTKernel, epsilon, m3FFTNoise, signalSpectol);
         ImageND toprecon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(expandedTop, kernel_copy, epsilon, noise_copy, signalSpectol);
         ImageND bottomrecon = NRMatrix::deconvolve3D_Winner_NoiseImage_pocketfft(expandedBottom, kernel_copy, epsilon, noise_copy, signalSpectol);
-
+        Timer::Time DeconvEnd = timer.GetTime();
+        double duration_s = Timer::GetDurationSeconds(DeconvStart, DeconvEnd);
+        std::cout << "loadImage took time; " << duration_s << " sec" << std::endl;
         std::cout << "Deconvolution completed" << std::endl;
         //後処理
         

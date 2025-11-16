@@ -5,7 +5,12 @@
 #include <cufft.h>
 #include <iostream>
 
-CuFFTWrapper::CuFFTWrapper() : plan(0){
+
+
+CuFFTWrapper::CuFFTWrapper(int width, int height, int depth) : plan(0), m_width(width),m_height(height),m_depth(depth){
+    CUFFT_CHECK(cufftPlan3d(&plan, m_depth, m_height, m_width, CUFFT_R2C));
+    CUFFT_CHECK(cufftPlan3d(&inverseplan, m_depth, m_height, m_width, CUFFT_C2R));
+    
 }
 
 CuFFTWrapper::~CuFFTWrapper() {
@@ -15,17 +20,9 @@ CuFFTWrapper::~CuFFTWrapper() {
 }
 
 void CuFFTWrapper::forwardFFT(CUImageND& image, CUImageND& output) {
-    int width = image.getW();
-    int height = image.getH();
-    int depth = image.getD();
-    CUFFT_CHECK(cufftPlan3d(&plan, width, height, depth, CUFFT_R2C));
     CUFFT_CHECK(cufftExecR2C(plan, (float*)image.getGpuData(), (ComplexF*)output.getGpuComplexData()));
 }
 
 void CuFFTWrapper::inverseFFT(CUImageND& compImage, CUImageND& output) {
-    int width = compImage.getW();
-    int height = compImage.getH();
-    int depth = compImage.getD();
-    CUFFT_CHECK(cufftPlan3d(&plan, width, height, depth, CUFFT_C2R));
-    CUFFT_CHECK(cufftExecC2R(plan, (cufftComplex*)compImage.getGpuComplexData(), (float*)output.getGpuData()));
+    CUFFT_CHECK(cufftExecC2R(inverseplan, (cufftComplex*)compImage.getGpuComplexData(), (float*)output.getGpuData()));
 }

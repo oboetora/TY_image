@@ -76,6 +76,16 @@ if (CUDA_FOUND)
         ../../src/FFT/CUDAConvolutionManipulator.cpp
     )
 
+    set(NR3_SOURCES
+        ../../src/NR3/fourier.cpp
+        ../../src/NR3/NRMatrix.cpp
+        ../../src/NR3/convolution.cpp
+        ../../src/NR3/fourier_ndim.cpp
+    )
+
+    add_library(NR3Lib STATIC ${NR3_SOURCES})
+
+
     # ライブラリ作成
     add_library(ImageLib STATIC ${IMAGELIB_SOURCES})
     CUDA_ADD_LIBRARY(CUDAKernelLib STATIC ${CUDA_KERNELS_SOURCES})
@@ -92,6 +102,7 @@ if (CUDA_FOUND)
         ImageLib
         CUDAImageLib
         CUDAKernelLib
+        NR3Lib
         ${CUDA_LIBRARIES}
         ${CUDA_cufft_LIBRARY}  # cuFFT ライブラリ
         ${CUDA_CUDA_LIBRARY}  # CUDA ライブラリ

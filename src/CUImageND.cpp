@@ -5,12 +5,25 @@
 #include <iostream>
 
 
+
+void MemoryCheck() {
+    PROCESS_MEMORY_COUNTERS_EX pmc;
+    if (GetProcessMemoryInfo(GetCurrentProcess(),
+                             reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
+                             sizeof(pmc))) {
+        std::cout << "Memory checker in CUImageND: " << "RSS (Working Set): "
+                  << pmc.WorkingSetSize / (1024.0 * 1024.0) << " MB, "
+                  << "Private (Committed): "
+                  << pmc.PrivateUsage / (1024.0 * 1024.0) << " MB" << std::endl;
+    } else {
+        std::cerr << "Failed to get memory info." << std::endl;
+    }
+}
+
+
 CUImageND::CUImageND(ImageND* image) : imageND(image), dev_data(0), dev_complexdata(0), m_isComplex(false), m_ownsData(true) {
     if (!isCudaAvailable()) {
         throw std::runtime_error("CUDA is not available");
-    }
-    if (!initializeCuda()) {
-        throw std::runtime_error("CUDA initialization failed");
     }
     m_width = imageND->width;
     m_depth = imageND->depth;
@@ -23,13 +36,14 @@ CUImageND::CUImageND(int width, int height, int depth, bool isComplex) : imageND
     if (!isCudaAvailable()) {
         throw std::runtime_error("CUDA is not available");
     }
-    if (!initializeCuda()) {
-        throw std::runtime_error("CUDA initialization failed");
-    }
+
     m_width = width;
     m_height = height;
     m_depth = depth;
+
     allocateGpuMemory();
+
+
 }
 
 CUImageND::~CUImageND() {
@@ -65,15 +79,35 @@ void CUImageND::copyToHost(ImageND* image) const {
     CUDA_CHECK(cudaMemcpy(image->data, dev_data, sizeof(float) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
 }
 
+void CUImageND::copyToHostComplex(ComplexF* fftimage) const{
+    if (!m_isComplex) {
+         throw std::runtime_error("Image data is not complex, use copyToHost");
+    }
+    CUDA_CHECK(cudaMemcpy((ComplexF*) fftimage, (ComplexF*) dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
+}
+
+void CUImageND::copyToDevice(ImageND* image) const{
+    if(m_isComplex){
+        throw std::runtime_error("Image data is complex, use copyComplexToDevice");
+    }
+    if(m_width != image->width || m_height != image->height || m_depth != image->depth){
+        throw std::runtime_error("Image size is not match to the memory");
+    }
+    CUDA_CHECK(cudaMemcpy((float*)dev_data, (float*)image->data, sizeof(float)*m_width*m_height*m_depth, cudaMemcpyHostToDevice));
+}
+
 void CUImageND::scale(float factor) {
-    CUImageKernel::Scale(dev_data, imageND->width, imageND->height, imageND->depth, factor); // CUDAKernels::launchScaleKernel を呼び出す
+    CUImageKernel::Scale(dev_data, m_width, m_height, m_depth, factor); // CUDAKernels::launchScaleKernel を呼び出す
     cudaDeviceSynchronize(); // エラーチェックのために同期
 }
 
 void CUImageND::allocateGpuMemory() {
     cudaError_t cudaErr;
     if (!m_isComplex) {
+        std::cout << "before cudamalloc: "; MemoryCheck();
         cudaErr = cudaMalloc((void**)&dev_data, sizeof(float) * m_width * m_height * m_depth);
+        std::cout << "after cudamalloc: "; MemoryCheck();
+
     } else {
         cudaErr = cudaMalloc((void**)&dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth);
     }
@@ -122,7 +156,22 @@ bool CUImageND::initializeCuda() const {
         std::cerr << "CUDA device setting 出力: " << cudaGetErrorString(error) << std::endl;
         return false;
     }
-
     return true;
 }
 
+
+bool initializeCUDA(){
+    int deviceCount = 0;
+    cudaError_t error = cudaGetDeviceCount(&deviceCount);
+    if (error != cudaSuccess || deviceCount == 0) {
+        std::cerr << "CUDA is not available. No CUDA-capable devices found." << std::endl;
+        return false;
+    }
+    int deviceId = 0;
+    error = cudaSetDevice(deviceId);
+    if(error != cudaSuccess){
+        std::cerr << "CUDA device setting 出力: " << cudaGetErrorString(error) << std::endl;
+        return false;
+    }
+    return true;
+}

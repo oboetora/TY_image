@@ -65,15 +65,19 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
         //ここでヒストグラムの最大値をリアル座標系に変換している
         float minz = 0;
         float maxz = depth * zpitch;
-
+        
         TH1F *ZProfilehistogram = new TH1F("ZProfilehistogram", "tmphist", bins, minz, maxz);
 
         //クラスター分布のZプロファイルを生成し、ヒストグラムに詰める
         std::vector< float> centroidz = GetClusterCentroidZProfile(clusters);
+
+        
+
         for (int i = 0; i< centroidz.size(); i++) {
             float z = centroidz[i];
             ZProfilehistogram->Fill(z*zpitch);
         }
+        
 
         //ヒストグラムに詰めたものをZProfile vectorに
         std::vector< float> ZProfile;
@@ -81,7 +85,9 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
         for(int i=0;i<ZProfilehistogram->GetNbinsX();i++){
             ZProfile.push_back(ZProfilehistogram->GetBinContent(i));
         }
+        std::vector<float>().swap(centroidz);
         ZProfilehistogram->Delete();
+        
 
         //ZProfileをスムージングし、別のヒストグラムに詰めなおす
         SmoothProfile(ZProfile);
@@ -89,6 +95,7 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
         for (int i = 0; i < SmoothedZProfileHistogram->GetNbinsX(); i++) {
             SmoothedZProfileHistogram->SetBinContent(i + 1, ZProfile[i]);
         }
+        
 
         //表面検出開始。まず、どちらかの表面が見つからなかった場合。
         if(SmoothedZProfileHistogram->GetBinContent(1) > ncluster_threshold || SmoothedZProfileHistogram->GetBinContent(bins) > ncluster_threshold){
@@ -97,6 +104,7 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
             std::cerr << "Surface is not found" << std::endl;
             return surfaces;
         }
+        
 
         //Zが小さい側の表面検出
         for (int i = 0; i < SmoothedZProfileHistogram->GetNbinsX(); i++) {
@@ -114,16 +122,15 @@ std::pair<float, float> SurfaceDetection(const std::vector<Cluster>& clusters, i
                 break;
             }
         }
+        
 
-        TCanvas *c1 = new TCanvas("c1", "c1", 800, 600);
-        CustomizeTH1F_blue(SmoothedZProfileHistogram,"Z (um)", "nclusters", 0.04, 0.04);
-        SmoothedZProfileHistogram->Draw("hist");
-        c1->SaveAs((TString) outputfilename);
-        std::string pdf = ".pdf";
+        
         
         TFile* rootfile = new TFile((outputrootfile).c_str(), "RECREATE");
         SmoothedZProfileHistogram->Write();
         rootfile->Close();
+        
+
     }
 
 

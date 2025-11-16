@@ -1,6 +1,8 @@
 #include "Track/MicroTrack.h"
 #include <TFile.h>
 #include <TTree.h>
+#include <TClonesArray.h>
+#include <TVector3.h>
 #include <iostream>
 #include <vector>
 
@@ -182,7 +184,7 @@ bool JustRefit(std::vector<MicroTrack>& tracks){
         microTrack.points = line;
         bool passed = (microTrack.getPoints().size() > 2);
         if(!passed){
-            std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
+            // std::cerr << "Warning: MicroTrack with invalid points detected and skipped." << std::endl;
             continue;
         }
         // 置き換え
@@ -190,6 +192,8 @@ bool JustRefit(std::vector<MicroTrack>& tracks){
     }
     return true;
 }
+
+
 
 bool Refit_LocalZPeak(std::vector<MicroTrack>& tracks){
     for(auto& mt : tracks){
@@ -229,7 +233,7 @@ bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standar
     return true;
 }
 
-void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename) {
+void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename, float globalxoffset, float globalyoffset) {
     TFile* file = TFile::Open(filename.c_str(), "RECREATE");
     if (file->IsZombie()) {
         std::cerr << "Error: Could not open ROOT file for writing: " << filename << std::endl;
@@ -238,13 +242,22 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
 
     TTree* tree = new TTree("nt", "MicroTrack data");
 
-    long long rawid = 0, rawid1 = 0, rawid2 = 0;
+    long long rawid = 0;
     float x = 0, y = 0, ax = 0, ay = 0;
-    int pl = 0, isg = 0, ph1 = 0, pos1 = 0, col1 = 0, row1 = 0, zone1 = 0, isg1 = 0;
-    int ph2 = 0, pos2 = 0, col2 = 0, row2 = 0, zone2 = 0, isg2 = 0;
-    float ax1 = 0, ay1 = 0, x1 = 0, y1 = 0, z1 = 0, ax2 = 0, ay2 = 0, x2 = 0, y2 = 0, z2 = 0;
+    int pl = 0, isg = 0, zone1 = 0, zone2 = 0;
+    float x1 = 0, y1 = 0, z1 = 0, x2 = 0, y2 = 0, z2 = 0;
     int layerID = 0;
-    std::vector<float> points_x, points_y, points_z;
+    float localx = 0, localy = 0;
+    int ph = 0, ph1 = 0, ph2 = 0;
+    float ax1 = 0, ax2 = 0, ay1 = 0, ay2 = 0;
+    int isg1 = 0, isg2 = 0,rawid1 = 0, rawid2 = 0;
+    int raw0 = 0, raw1 = 0, raw2 = 0, col1 = 0, col2 = 0;    
+    int pos1 = 0, pos2 = 0, row1 = 0, row2 = 0;
+
+    // ---- TClonesArray の準備 ----
+    TClonesArray* pointsArray = new TClonesArray("TVector3");
+    tree->Branch("points", &pointsArray, 32000, 0);
+
 
     tree->Branch("rawid", &rawid, "rawid/L");
     tree->Branch("pl", &pl, "pl/I");
@@ -253,6 +266,8 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
     tree->Branch("ay", &ay, "ay/F");
     tree->Branch("x", &x, "x/F");
     tree->Branch("y", &y, "y/F");
+    tree->Branch("localx", &localx, "localx/F");
+    tree->Branch("localy", &localy, "localy/F");
     tree->Branch("ph1", &ph1, "ph1/I");
     tree->Branch("pos1", &pos1, "pos1/I");
     tree->Branch("col1", &col1, "col1/I");
@@ -278,45 +293,36 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
     tree->Branch("rawid1", &rawid1, "rawid1/L");
     tree->Branch("rawid2", &rawid2, "rawid2/L");
     tree->Branch("layerID", &layerID, "layerID/I");
-    tree->Branch("points_x", &points_x);
-    tree->Branch("points_y", &points_y);
-    tree->Branch("points_z", &points_z);
+    // tree->Branch("points_x", &points_x);
+    // tree->Branch("points_y", &points_y);
+    // tree->Branch("points_z", &points_z);
 
     for (const auto& track : tracks) {
 
-        //ax1, ax2, ay1, ay2 には何も書き込まない（初期値のまま）
+        pointsArray->Clear("C");  // 前回の Fill の内容をクリア
 
-        // ph1, ph2 には点列数をセット
-        ph1 = static_cast<int>(track.points.size());
-        ph2 = static_cast<int>(track.points.size());
+        ph = static_cast<int>(track.points.size());
+        if (ph < 2) continue; // 少なすぎるトラックはスキップ
 
-        // その他の情報
         auto p1 = track.getPoint1();
         auto p2 = track.getPoint2();
-        z1 = p1.z;//z = 0
-        z2 = p2.z;//z = 100
-        x1 = p1.x;
-        y1 = p1.y;
-        x2 = p2.x;
-        y2 = p2.y;
-        x = (p1.x + p2.x) / 2.0f;
-        y = (p1.y + p2.y) / 2.0f;
+
+        z1 = p1.z;  x1 = p1.x;  y1 = p1.y;
+        z2 = p2.z;  x2 = p2.x;  y2 = p2.y;
+
+        x = 0.5f * (p1.x + p2.x);
+        y = 0.5f * (p1.y + p2.y);
+        localx = x - globalxoffset;
+        localy = y - globalyoffset;
+
         ax = track.getTx();
         ay = track.getTy();
         layerID = track.getLayerID();
 
-        points_x.clear();
-        points_y.clear();
-        points_z.clear();
-
-        // デバッグ出力: クリア直後のpoints_x.size()
-
+        // ---- TClonesArray に座標を追加 ----
         for (const auto& pt : track.points) {
-            points_x.push_back(pt.x);
-            points_y.push_back(pt.y);
-            points_z.push_back(pt.z);
+            new ((*pointsArray)[pointsArray->GetEntriesFast()]) TVector3(pt.x, pt.y, pt.z);
         }
-
 
         tree->Fill();
     }
@@ -345,11 +351,10 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     float x = 0, y = 0, ax = 0, ay = 0, z1 = 0, z2 = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0;
     int layerID = 0;
     int ph1 = 0;
-    std::vector<float> points_x, points_y, points_z;
-    std::vector<float>* ptrx = &points_x;
-    std::vector<float>* ptry = &points_y;
-    std::vector<float>* ptrz = &points_z;
-
+    // === TClonesArray の受け取り用 ===
+    TClonesArray* pointsArray = nullptr;
+    
+    tree->SetBranchAddress("points", &pointsArray);
     tree->SetBranchAddress("x1", &x1);
     tree->SetBranchAddress("y1", &y1);
     tree->SetBranchAddress("x2", &x2);
@@ -360,23 +365,22 @@ std::vector<MicroTrack> loadMicroTracks(const std::string& filename) {
     tree->SetBranchAddress("z2", &z2);
     tree->SetBranchAddress("layerID", &layerID);
     tree->SetBranchAddress("ph1", &ph1);
-    tree->SetBranchAddress("points_x", &ptrx);
-    tree->SetBranchAddress("points_y", &ptry);
-    tree->SetBranchAddress("points_z", &ptrz);
 
     Long64_t nentries = tree->GetEntries();
     for (Long64_t i = 0; i < nentries; ++i) {
         tree->GetEntry(i);
+        int nPoints = pointsArray->GetEntriesFast();
         MicroTrack track({0,x1,y1,z1,0}, ax, ay);
-        // 点列の復元
-        points_x.resize(ph1);
-        points_y.resize(ph1);
-        points_z.resize(ph1);
-        track.points.clear();
-
-        for (size_t j = 0; j < ph1; ++j) {
-            track.points.push_back({0, points_x[j], points_y[j], points_z[j], 0.0f});
+        track.points.reserve(nPoints);
+        for (int j = 0; j < nPoints; ++j){
+            TVector3* p = (TVector3*) pointsArray->At(j);
+            point po;
+            po.x = p->x();
+            po.y = p->y();
+            po.z = p->z();
+            track.points.push_back(po);  // コピーして再構成
         }
+        // 点列の復元
         tracks.push_back(track);
     }
 

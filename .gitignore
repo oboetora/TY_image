@@ -1,4 +1,6 @@
 build/
+cubuild/
+thirdparty/
 *.exe
 *.raw
 *.png

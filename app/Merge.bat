@@ -3,8 +3,8 @@
 setlocal enabledelayedexpansion
 
 
-set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
+set "BASE=G:\\Scanning\\D23_M3_pl002_10bit"
 set "START=0"
-set "END=99"
+set "END=330"
 
-"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge_robast.exe" "!BASE!/Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit/BaseTrack_ZpeakRefit/"
+"C:\Users\LEPP\src\TY_image\app\cubuild\Release\BT_Merge_robast.exe" "!BASE!/BaseTrack/"

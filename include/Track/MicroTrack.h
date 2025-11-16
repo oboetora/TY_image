@@ -44,7 +44,7 @@ private:
 };
 
 // MicroTrack保存用の非メンバ関数
-void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename);
+void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& filename, float globalxoffset, float globalyoffset);
 
 // 追加: MicroTrackのロード関数
 std::vector<MicroTrack> loadMicroTracks(const std::string& filename);
@@ -89,7 +89,6 @@ bool Refit(std::vector<MicroTrack>& tracks, float borderz = 0.0f);
 bool JustRefit(std::vector<MicroTrack>& tracks);
 bool Refit_weighted(std::vector<MicroTrack>& tracks, float factor, float standardz);
 bool Refit_LocalZPeak(std::vector<MicroTrack>& tracks);
-    
 
 float calcDistance(const MicroTrack& tr1, const MicroTrack& tr2, float centerofbase);
 float calcAngle(const MicroTrack& tr1, const MicroTrack& tr2);

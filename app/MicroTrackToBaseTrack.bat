@@ -2,18 +2,18 @@
 setlocal enabledelayedexpansion
 
 REM === 設定 ===
-set "EXE=C:\Users\LEPP\src\TY_image\app\build\Release\MicroTrackToBaseTrack.exe"
-set "BASE=G:\Scanning\D2023_M3_pl002_re_rescan"
+set "EXE=C:\Users\LEPP\src\TY_image\app\cubuild\Release\MicroTrackToBaseTrack.exe"
+set "BASE=G:\\Scanning\\D23_M3_pl002_10bit"
 set "START=0"
-set "END=99"
+set "END=330"
 
 set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\MicroTrack_ZPeakRefit\%%i"
-    set "OUTPUT=!BASE!\Tracking_chainLineDetection_anglechain_2Ddistance_LinearFit\BaseTrack_ZpeakRefit\%%i"
+    set "INPUT=!BASE!\MicroTrack\%%i"
+    set "OUTPUT=!BASE!\BaseTrack\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (
@@ -22,7 +22,7 @@ for /L %%i in (%START%,1,%END%) do (
 
     echo.
     echo [INFO] Processing folder: %%i
-    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --save-config
+    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --save-config --numberofview "%%i" -s "!BASE!"
 
     if ERRORLEVEL 1 (
         echo [ERROR] Process failed at folder %%i
@@ -33,7 +33,7 @@ for /L %%i in (%START%,1,%END%) do (
     )
 )
 
-"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!/Deconv_100average_singlePSF_S6000_afterMedian_cutoff1.0/BaseTrack_candidateline_radius0.5_pos_ZPeakRefit_GhostRejected/"
+"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!/BaseTrack/"
 
 echo.
 echo [INFO] All done.

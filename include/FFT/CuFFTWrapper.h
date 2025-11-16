@@ -18,7 +18,7 @@ do {                                                                        \
 class CuFFTWrapper {
 public:
     // コンストラクタ (CUImageND オブジェクトを受け取る)
-    CuFFTWrapper();
+    CuFFTWrapper(int width, int height, int depth);
 
     // デストラクタ
     ~CuFFTWrapper();
@@ -29,6 +29,11 @@ public:
     // Inverse FFT (GPU メモリに対して動作)
     void inverseFFT(CUImageND& compImage, CUImageND& output);
 
+    
 private:
     cufftHandle plan;
+    cufftHandle inverseplan;
+    int m_width;
+    int m_height;
+    int m_depth;
 };

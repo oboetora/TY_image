@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
     std::vector< BaseTrack> calibrated_BTS_forsave;
     int expected_entries = 0;
     // 0 から 99 までのファイルを追加
-    for (int i = 0; i <= 99; ++i) {
+    for (int i = 0; i <= 330; ++i) {
         std::ostringstream oss;
         oss << basePath << "/" << i << "/baseTracks.root";
         std::string filepath = oss.str();
@@ -90,7 +90,7 @@ int main(int argc, char* argv[]) {
                 }
 
             }
-            saveBaseTracksToNtuple(basetracks_for_robust_average, basePath+"/" + std::to_string(i) +"/baseTracks_forRobustAverage.root");
+            saveBaseTracksToNtuple(basetracks_for_robust_average, basePath+"/" + std::to_string(i) +"/baseTracks_forRobustAverage.root",0,0);
             if(angles_for_robust_average.size() == 0){
                 std::cerr << "Warning: No valid BaseTracks for robust average in " << filepath << ". Skipping this file." << std::endl;
             }else{
@@ -142,7 +142,7 @@ int main(int argc, char* argv[]) {
                     calibrated_bts.push_back(calibrated_bt);
                 }
                 //Ntupleに保存
-                saveBaseTracksToNtuple(calibrated_bts, calib_filepath);
+                saveBaseTracksToNtuple(calibrated_bts, calib_filepath,0,0);
                 // キャリブレーションされたファイルのパスを保存
                 calibratedFilePaths.push_back(calib_filepath);
                 std::cout << "calibrated entries : " << calibrated_bts.size() << ", before: " << bts.size() << std::endl;
@@ -155,7 +155,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    saveBaseTracksToNtuple(calibrated_BTS_forsave, outputFileName);
+    saveBaseTracksToNtuple(calibrated_BTS_forsave, outputFileName,0,0);
     
     std::cout << "マージ完了: " << outputFileName << ", expected entries = " << expected_entries << "\n";
     return 0;

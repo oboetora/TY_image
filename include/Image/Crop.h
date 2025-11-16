@@ -23,6 +23,43 @@ ImageND crop(const ImageND & input, int x0, int y0, int z0, int cropped_width, i
     return cropped;
 }
 
+void cropInPlace(const ImageND& input,
+                 ImageND& output, // 出力用バッファを外部で確保
+                 int x0, int y0, int z0)
+{
+    // output はあらかじめ (cropped_width, cropped_height, cropped_depth) で初期化済み
+    for (int z = 0; z < output.depth; ++z) {
+        for (int y = 0; y < output.height; ++y) {
+            for (int x = 0; x < output.width; ++x) {
+                float tmp = 0.0f;
+                int xi = x + x0;
+                int yi = y + y0;
+                int zi = z + z0;
+                if (xi >= 0 && xi < input.width &&
+                    yi >= 0 && yi < input.height &&
+                    zi >= 0 && zi < input.depth)
+                {
+                    tmp = input.at(xi, yi, zi);
+                }
+                output.at(x, y, z) = tmp;
+            }
+        }
+    }
+}
+
+void flipInX(ImageND& img){
+    for(int z = 0; z < img.depth; z++){
+        for(int y = 0;y < img.height; y++){
+            for(int x = 0;x < img.width/2; x++){
+                int antix = img.width - x - 1;
+                float tmpdata = img.at(x,y,z);
+                img.at(x,y,z) = img.at(antix, y, z);
+                img.at(antix,y,z) = tmpdata;
+            }
+        }
+    }
+}
+
 void shift(ImageND& img, int dx, int dy, int dz) {
     ImageND shifted(img.width, img.height, img.depth);
     for (int z = 0; z < img.depth; ++z) {

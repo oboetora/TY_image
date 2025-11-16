@@ -3,22 +3,26 @@
 #include "FFT/CUDAConvKernel.h"
 #include <iostream>
 
-CudaConvolutionManipulator::CudaConvolutionManipulator(const ImageND& kernel, const std::optional<ImageND>& noisePattern) :
+CudaConvolutionManipulator::CudaConvolutionManipulator(float epsilon, float signalPower, const ImageND& kernel, const std::optional<ImageND>& noisePattern) :
     m_width(kernel.width),
     m_height(kernel.height),
     m_depth(kernel.depth),
-    m_fftkernel(kernel.width, kernel.height, kernel.depth, true),
-    
-    m_fftWrapper()
+    m_fftkernel(kernel.width, kernel.height, (kernel.depth)/2+1, true),
+    m_fftdata(kernel.width, kernel.height, kernel.depth/2+1, true),
+    m_epsilon(0.0),
+    m_signalPower(0.0),
+    m_fftWrapper(kernel.width, kernel.height, kernel.depth)
 {
     m_fftnoisepattern.emplace(noisePattern->width,
                               noisePattern->height,
-                              noisePattern->depth,
+                              (noisePattern->depth)/2+1,
                               true);
     //CUImageNDを作成し、FFTを実行
     ImageND temp(kernel);
     CUImageND temp_kernel(&temp);
     m_fftWrapper.forwardFFT(temp_kernel,m_fftkernel);
+    m_epsilon = epsilon;
+    m_signalPower = signalPower;
 
     if (noisePattern.has_value()) {
         //ノイズパターンが存在する場合、CUDAに転送しFFTを実行
@@ -60,24 +64,27 @@ void CudaConvolutionManipulator::Deconvolution(CUImageND& input, CUImageND& outp
         throw std::invalid_argument("Output image dimensions do not match kernel dimensions");
     }
 
-    float epsilon = 1e-6f; // Regularization parameter
-    float signalPower = 1.0f; // Example value, should be estimated from data
 
-    // 1. GPU memory allocation and data transfer
-    CUImageND deconv_temp(m_width, m_height, m_depth, false);
-    CUImageND input_fft_temp(m_width,m_height,m_depth, true);
-   
+
     // 2. Perform forward FFT on the input image
-    m_fftWrapper.forwardFFT(input, input_fft_temp);
+    m_fftWrapper.forwardFFT(input, m_fftdata);
+    std::cout << "ForawardFFT finish" << std::endl;
 
     // 3. Perform wiener deconvolution
-    CUImageKernel::WienerDeconvolution(input_fft_temp.getGpuComplexData(), m_fftkernel.getGpuComplexData(), m_fftnoisepattern->getGpuComplexData(), signalPower, epsilon, m_width, m_height, m_depth);
+    CUImageKernel::WienerDeconvolution(m_fftdata.getGpuComplexData(), m_fftkernel.getGpuComplexData(), m_fftnoisepattern->getGpuComplexData(), m_signalPower, m_epsilon, m_width, m_height, m_depth/2+1);
+    // std::cout << "deconvolved" << std::endl;
 
     // 4. Perform inverse FFT to obtain the estimate image
-    m_fftWrapper.inverseFFT(input_fft_temp, output);
+    m_fftWrapper.inverseFFT(m_fftdata, output);
+    std::cout << "inverseFFT finish" << std::endl;
 
     // 5. scale the inversed data
     output.scale(1.0f/(m_width*m_height*m_depth));
+    std::cout << "Scaling finished" << std::endl;
 
     // 6. Clean up memory from device
+}
+
+void CudaConvolutionManipulator::GetKernelImage(CUImageND& kerneloutput){
+    m_fftWrapper.inverseFFT(m_fftkernel, kerneloutput);
 }

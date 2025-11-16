@@ -155,7 +155,7 @@ std::vector<BaseTrack> BaseTrackBuilder::build_bottombase(
 }
 
 
-void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename) {
+void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename, float globalxoffset, float globalyoffset) {
     TFile* file = TFile::Open(filename.c_str(), "RECREATE");
     if (file == nullptr || file->IsZombie()) {
         std::cerr << "Error: Could not open ROOT file for writing: " << filename << std::endl;
@@ -178,6 +178,7 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
     long long rawid2;    // mt2.id
 	float crossx1, crossy1, crossz1, crossx2, crossy2, crossz2;
 	float toplayerbottomsurf, bottomlayertopsurf, zoffset;
+    float localx,localy,localz;
 
 	std::vector<float> points_x1, points_y1, points_z1;
 	std::vector<float> points_x2, points_y2, points_z2;
@@ -230,6 +231,9 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
 	tree->Branch("toplayerbottomsurf", &toplayerbottomsurf);
 	tree->Branch("bottomlayertopsurf", &bottomlayertopsurf);
 	tree->Branch("zoffset", &zoffset);
+    tree->Branch("localx", &localx, "localx/F");
+    tree->Branch("localy", &localy, "localy/F");
+
     // ダミー変数の初期化
     pl = 0; pos1 = 0; col1 = 0; row1 = 0; zone1 = 0; isg1 = 0;
     pos2 = 0; col2 = 0; row2 = 0; zone2 = 0; isg2 = 0;
@@ -243,6 +247,8 @@ void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std:
         rawid = 0;
         x = (baseTrack.getPoint1().x + baseTrack.getPoint2().x) / 2;
         y = (baseTrack.getPoint1().y + baseTrack.getPoint2().y) / 2;
+        localx = x - globalxoffset;
+        localy = y - globalyoffset;
         ax = baseTrack.getTx();
         ay = baseTrack.getTy();
         ph = baseTrack.getTopMicroTrack().getPoints().size() + baseTrack.getBottomMicroTrack().getPoints().size();

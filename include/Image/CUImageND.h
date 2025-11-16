@@ -4,6 +4,22 @@
 #include <cuda_runtime.h>
 #include <cufft.h>
 
+
+
+
+
+#define NOMINMAX
+#define byte win_byte // windows.h の後で定義
+
+#include <windows.h>
+#include <psapi.h>
+#include <iostream>
+
+#define _CRTDBG_MAP_ALLOC
+#include <cstdlib>
+#include <crtdbg.h>
+#undef byte
+
 // CUDAエラーチェック用のマクロ
 #define CUDA_CHECK(call)                                                        \
 do {                                                                        \
@@ -17,7 +33,7 @@ do {                                                                        \
 
 typedef cufftComplex ComplexF;
 
-
+// void printMemoryUsage();
 class CUImageND {
 public:
     // コンストラクタ (ImageND オブジェクトへの参照を受け取る)
@@ -40,6 +56,10 @@ public:
 
     // GPU メモリから ImageND オブジェクトにデータをコピー
     void copyToHost(ImageND* image) const;
+
+    void copyToHostComplex(ComplexF* fftimage) const;
+
+    void copyToDevice(ImageND* image) const;
 
     void scale(float factor);
 
@@ -73,3 +93,5 @@ private:
     bool initializeCuda() const;
 
 };
+
+bool initializeCUDA();
