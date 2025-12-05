@@ -6,6 +6,12 @@
 #include <cmath>
 #include <chrono>
 
+#include <fstream>
+#include <mutex>
+
+#include <iomanip>
+#include <sstream>
+
 #ifndef M_PI
 #define M_PI 3.141592653589793
 #endif
@@ -20,6 +26,19 @@
 #else
     #error "No filesystem support"
 #endif
+
+#ifdef DEBUG
+#define IFDEBUG(code) code
+#else
+#define IFDEBUG(code)
+#endif
+
+#ifdef TIMER
+#define IFTIMER(code) code
+#else
+#define IFTIMER(code)
+#endif
+
 
 
 struct voxel {
@@ -116,5 +135,81 @@ public:
 private:
     Time start_;
 };
+
+
+#define TIME_FUNC(timer, funcCall) \
+    do { \
+        auto start = timer.GetTime(); \
+        funcCall; \
+        auto end = timer.GetTime(); \
+        double duration_s = timer.GetDurationSeconds(start, end); \
+        std::cout << #funcCall << " took " << duration_s << "s" << std::endl; \
+    } while(0)
+
+#define TIME_FUNC_RET(timer, retVar, funcCall) \
+    do { \
+        auto start = timer.GetTime(); \
+        retVar = funcCall; \
+        auto end = timer.GetTime(); \
+        double duration_s = timer.GetDurationSeconds(start, end); \
+        std::cout << #funcCall << " took " << duration_s << "s" << std::endl; \
+    } while(0)
+
+
+
+class StageLogger {
+public:
+    StageLogger(const std::string& filename){
+        m_logfile.open(filename, std::ios::out | std::ios::trunc);
+        if (!m_logfile.is_open()) {
+            std::cerr << "FATAL: Could not open log file: " << filename << std::endl;
+        }
+        m_logfile.clear();
+    } 
+
+    ~StageLogger(){
+        if (m_logfile.is_open()) {
+            m_logfile.close();
+        }
+    }                           
+
+    bool Log(int id, float x, float y, float z){
+        if (!m_logfile.is_open()) {
+            return false;
+        }
+        
+        std::lock_guard<std::mutex> lock(m_mutex);
+
+        auto now = std::chrono::system_clock::now();
+        auto in_time_t = std::chrono::system_clock::to_time_t(now);
+
+        std::tm timeinfo = {};
+        localtime_s(&timeinfo, &in_time_t);
+
+        std::stringstream ss;
+        ss << std::put_time(&timeinfo, "%X"); // 時間のみ
+
+        // 初回のみ日付を書き込む場合
+        if (!m_date_written) {
+            std::stringstream date_ss;
+            date_ss << std::put_time(&timeinfo, "%Y-%m-%d");
+            m_logfile << "Date," << date_ss.str() << std::endl;
+            m_logfile << "Time,X,Y,Z" << std::endl;
+            m_date_written = true;
+        }
+        m_logfile << ss.str() << "," << id << "," << x << "," << y << "," << z << std::endl;
+        m_logfile.flush();
+        return true;
+    }
+
+public:
+    std::ofstream m_logfile;
+    std::mutex m_mutex;
+    bool m_date_written = false;
+};
+
+std::string GetStreamErrorString(std::ios::iostate state);
+
+
 
 #endif //UTILITY_H

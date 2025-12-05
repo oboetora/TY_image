@@ -48,13 +48,18 @@ bool loadImageFromRawFast(const std::string& filename,
     file.rdbuf()->pubsetbuf(buffers.ifs_buf.data(), buffers.ifs_buf.size());
 
     const size_t pixelCount = size_t(image.width) * image.height * image.depth;
+    std::vector<uint8_t> tmp;
 
     switch (bitDepth) {
     case 8:
-        buffers.buffer8.resize(pixelCount);
-        if (!file.read(reinterpret_cast<char*>(buffers.buffer8.data()), pixelCount)) return false;
-        for (size_t i = 0; i < pixelCount; ++i)
-            image.data[i] = buffers.buffer8[i] / 255.0f;
+        tmp.resize(pixelCount);
+        if (!file.read(reinterpret_cast<char*>(tmp.data()), pixelCount))
+            return false;
+
+        for (size_t i = 0; i < pixelCount; ++i) {
+            image.data[i] = tmp[i] / 255.0f;
+        }
+
         break;
 
     case 10:

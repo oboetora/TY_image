@@ -33,7 +33,9 @@ public:
     void setLayerID(int layer) { LayerID = layer; }
     int getLayerID() const { return LayerID; }
     std::vector<point> getPoints() const { return points; }
-
+    void setlocalxy(float lx, float ly) { m_localx = lx; m_localy = ly; }
+    float getlocalx() const { return m_localx; }
+    float getlocaly() const { return m_localy; }
     // 必要なら点列を保持
     std::vector<point> points;
 
@@ -41,6 +43,8 @@ public:
     MicroTrack& operator=(const MicroTrack&) = default;
 private:
     int LayerID = TopLayer;
+    float m_localx;
+    float m_localy;
 };
 
 // MicroTrack保存用の非メンバ関数

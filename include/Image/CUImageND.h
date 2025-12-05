@@ -1,12 +1,9 @@
 #pragma once
 
 #include "Image/ImageND.h"
+#include "utility.h"
 #include <cuda_runtime.h>
 #include <cufft.h>
-
-
-
-
 
 #define NOMINMAX
 #define byte win_byte // windows.h の後で定義
@@ -63,6 +60,8 @@ public:
 
     void scale(float factor);
 
+    voxel max_voxel();
+
     int getW() const { return m_width; };
     int getH() const { return m_height; };
     int getD() const { return m_depth; };
@@ -71,8 +70,8 @@ public:
 
 private:
     ImageND* imageND = nullptr; // ImageND オブジェクトへの参照
-    float* dev_data = 0;  // GPU メモリへのポインタ (実数データ)
-    ComplexF* dev_complexdata = 0;
+    float* m_dev_data = 0;  // GPU メモリへのポインタ (実数データ)
+    ComplexF* m_dev_complexdata = 0;
     bool m_isComplex = false;
     bool m_ownsData = false; //CUImageNDがGPUメモリを破棄するかどうかを示す
 

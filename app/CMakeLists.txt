@@ -72,6 +72,7 @@ set(IMAGELIB_SOURCES
     ../src/Filter.cpp
     ../src/RawIO.cpp
     ../src/FlatField.cpp
+    ../src/BasicProcessing.cpp
 )
 
 # ClusterLib のソースファイル
@@ -122,10 +123,15 @@ set(CUDAIMAGELIB_SOURCES
 set(CUDA_KERNELS_SOURCES
     ../src/CUDA/CUImageKernel.cu
     ../src/FFT/CUDAConvKernel.cu
+    ../src/FFT/CUDAPOCKernel.cu
 )
 
 set(CONVOLUTION_SOURCES
     ../src/FFT/CUDAConvolutionManipulator.cpp
+)
+
+set(POC_SOURCES
+    ../src/FFT/CudaPhaseOnlyCorrection.cpp
 )
 
 
@@ -144,28 +150,31 @@ CUDA_ADD_LIBRARY(CUDAKernelLib STATIC ${CUDA_KERNELS_SOURCES})
 add_library(CUDAImageLib STATIC ${CUDAIMAGELIB_SOURCES})
 add_library(FFTLib STATIC ${FFT_SOURCES})
 add_library(ConvolutionLib STATIC ${CONVOLUTION_SOURCES})
+add_library(POCLib STATIC ${POC_SOURCES})
 
 # テスト実行ファイルを作成
 # add_executable(Tracking_MT ../Tracking_MT.cpp)
 # add_executable(ClusterToMicroTrack ../ClusterToMicroTrack.cpp)
 # add_executable(ImageToCluster ../ImageToCluster.cpp)
-add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
-add_executable(BT_merge ../BT_merge.cpp)
+# add_executable(MicroTrackToBaseTrack ../MicroTrackToBaseTrack.cpp)
+# add_executable(BT_merge ../BT_merge.cpp)
 add_executable(BT_merge_robast ../BT_merge_robast.cpp)
 # add_executable(BTRanking ../BTRanking.cpp)
 # add_executable(Deconvolution ../Deconvolution.cpp)
 # add_executable(MagnitudeAnalysis ../MagnitudeAnalysis.cpp)
 # add_executable(CalcurateFFCParam ../CalcurateFFCParam.cpp)
 # add_executable(Basic_Preparation ../Basic_Preparation.cpp)
-add_executable(ImageToClusterDeconvolved ../ImageToClusterDeconvolved.cpp)
+# add_executable(ImageToClusterDeconvolved ../ImageToClusterDeconvolved.cpp)
 # add_executable(AnalizeCluster ../Analizecluster.cpp)
-# add_executable(CreatePSF ../CreatePSF.cpp)
+add_executable(CreatePSF ../CreatePSF.cpp)
+add_executable(PSF_average ../PSF_average.cpp)
 add_executable(ImageToBT ../ImageToBT.cpp)
+add_executable(Aberration_Check ../Aberration_Check.cpp)
 
 # すべての実行ファイルにライブラリをリンク
 # set(EXECUTABLES CreatePSF ImageToBT AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BT_merge_robast Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)
 
-set(EXECUTABLES ImageToBT MicroTrackToBaseTrack BT_merge BT_merge_robast ImageToClusterDeconvolved )
+set(EXECUTABLES CreatePSF PSF_average ImageToBT BT_merge_robast Aberration_Check)
 foreach(TARGET ${EXECUTABLES})
     target_link_libraries(${TARGET} 
         ImageLib
@@ -184,6 +193,7 @@ foreach(TARGET ${EXECUTABLES})
         ${CUDA_CUDA_LIBRARY}  # CUDA ライブラリ
         ConvolutionLib
         FFTLib
+        POCLib
         ${ROOT_LIBS}
     )
     if (OpenMP_FOUND)

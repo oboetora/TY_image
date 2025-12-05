@@ -23,10 +23,36 @@ public:
     void setBottomMicroTrack(const MicroTrack& mt) { m_bottomMicroTrack = mt; }
     const MicroTrack& getTopMicroTrack() const { return m_topMicroTrack; }
     const MicroTrack& getBottomMicroTrack() const { return m_bottomMicroTrack; }
+    void setlocalxy(float lx, float ly) { m_localx = lx; m_localy = ly; }
+    float getlocalx() const { return m_localx; }
+    float getlocaly() const { return m_localy; }
+    void setviewid(int id) { m_viewid = id; }
+    int getviewid() const { return m_viewid; }
+    void setTopLayerBottomSurf(float val) { m_toplayerbottomsurf = val; }
+    float getTopLayerBottomSurf() const { return m_toplayerbottomsurf; }
+    void setBottomLayerTopSurf(float val) { m_bottomlayertopsurf = val; }
+    float getBottomLayerTopSurf() const { return m_bottomlayertopsurf; }
+    void setTopThickness(float val) { m_topthickness = val; }
+    float getTopThickness() const { return m_topthickness; }
+    void setBottomThickness(float val) { m_bottomthickness = val; }
+    float getBottomThickness() const { return m_bottomthickness; }
+    void setlocalaxpeak(float val) { m_localaxpeak = val; }
+    float getlocalaxpeak() const { return m_localaxpeak; }
+    void setlocalaypeak(float val) { m_localaypeak = val; }
+    float getlocalaypeak() const { return m_localaypeak; }
 
 private:
     MicroTrack m_topMicroTrack;
     MicroTrack m_bottomMicroTrack;
+    float m_localx;
+    float m_localy;
+    int m_viewid;
+    float m_toplayerbottomsurf;
+    float m_bottomlayertopsurf;
+    float m_topthickness;
+    float m_bottomthickness;
+    float m_localaxpeak = 0.0f;
+    float m_localaypeak = 0.0f;
 };
 
 struct YoshimotoParams {
@@ -60,7 +86,14 @@ public:
         float topthick,
         float bottomthick
     ) const;
-
+    std::vector<BaseTrack> build_universal(
+        const std::vector<MicroTrack>& topTrack,
+        const std::vector<MicroTrack>& bottomTrack,
+        float topborder,
+        float bottomborder,
+        float topthickness,
+        float bottomthickness
+    )const;
     std::vector<BaseTrack> build_bottombase(
     const std::vector<MicroTrack>& topTrack,
     const std::vector<MicroTrack>& bottomTrack,
@@ -71,7 +104,7 @@ public:
 
 void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename, float globalxoffset, float globalyoffset);
 std::vector<BaseTrack> loadBaseTracksFromNtuple(const std::string& filename);
-
+void saveBaseTracksToNtuple(const std::vector<BaseTrack>& baseTracks, const std::string& filename);
 
 #endif // BASETRACK_H
 

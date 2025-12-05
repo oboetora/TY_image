@@ -3,6 +3,7 @@
 #include "SimpleConfig.h"
 #include "function.h"
 
+#include "Image/BasicProcessing.h"
 #include "Image/ImageND.h"
 #include "Image/Filter.h"
 #include "Image/RawIO.h"
@@ -77,14 +78,13 @@ void printMemoryUsage() {
 }
 
 
-void ZeroClear(ImageND& input, float threshold);
-void BackgroundClear(ImageND& input);
-void NormalizeImage(ImageND& input);
-void NormalizeImageSum1(ImageND& input);
-void ShiftCenter(ImageND& input);
-void zaxis_shading_correction(ImageND& images);
-float estimate_background(ImageND& input, int n);
-void extract_top5percent(ImageND& input, size_t N);
+// void ZeroClear(ImageND& input, float threshold);
+// void BackgroundClear(ImageND& input);
+// void NormalizeImage(ImageND& input);
+// void NormalizeImageSum1(ImageND& input);
+// void zaxis_shading_correction(ImageND& images);
+// float estimate_background(ImageND& input, int n);
+// void extract_top5percent(ImageND& input, size_t N);
 
 
 struct StageRec {
@@ -113,8 +113,8 @@ int main() {
     int height = conf.get("Image.Height", 1024);
     int depth = conf.get("Image.Depth", 800);
     int bitDepth = conf.get("Image.BitDepth", 10);
-    int start_view_id = conf.get("Image.StartViewID",0);
-    int end_view_id = conf.get("Image.EndViewID",100);
+    int start_view_id = conf.get("Image.StartViewID", 0);
+    int end_view_id = conf.get("Image.EndViewID", 100);
 
     // area info
     int cw = conf.get("Area.ROIWidth", width);
@@ -173,13 +173,13 @@ int main() {
 //Calibration Imageのロード  ********************************************  
 #ifndef DECONVOLVED
     initializeCUDA();
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     ImageND gain(width,height, 1);
     loadImageAutoFast(calibrationDir + "\\gain.raw", gain, 32, false);
     ImageND offset(width ,height, 1);
     loadImageAutoFast(calibrationDir + "\\offset.raw", offset, 32, false);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     int x0 = (width - cw) / 2;
     int y0 = (height - ch) / 2;
@@ -187,41 +187,41 @@ int main() {
 
     ImageND cropped_gain = crop(gain, x0, y0, 0, cw, ch, 1);
     ImageND cropped_offset = crop(offset, x0, y0, 0, cw, ch, 1);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     std::string cropped_gain_path = inputDir + "\\cropped_gain.raw";
     std::string cropped_offset_path = inputDir + "\\cropped_offset.raw";
     saveImageAuto(cropped_gain_path, cropped_gain, 32, false);
     saveImageAuto(cropped_offset_path, cropped_offset, 32, false);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
 //PSFのロード、ゼロクリア、シフト*****************************
     ImageND kernel(kw, kh, kd);
     loadImageAutoFast(kernelDir, kernel, 32, false);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     BackgroundClear(kernel);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
     
     //中央が0,0,0に来るようにシフト
-    std::vector<Cluster> clst = Clustering(kernel, 6.0f/255.0f, CLST_DFS);
-    if(clst.size() == 0){
-        std::cerr << "No cluster found in the kernel image." << std::endl;
-        return 0;
-    }
-    point cog = clst[0].getCOG();
-    std::cout << "Kernel COG: (" << cog.x << ", " << cog.y << ", " << cog.z << ")" << std::endl;
-        float dx = (kw / 2.0f) - cog.x;
-        float dy = (kh / 2.0f) - cog.y;
-        float dz = (kd / 2.0f) - cog.z;
-        std::cout << "Shifting kernel by (" << dx << ", " << dy << ", " << dz << ")" << std::endl;
-        shift(kernel, dx, dy, dz);
+    // std::vector<Cluster> clst = Clustering(kernel, 6.0f/255.0f, CLST_DFS);
+    // if(clst.size() == 0){
+    //     std::cerr << "No cluster found in the kernel image." << std::endl;
+    //     return 0;
+    // }
+    // point cog = clst[0].getCOG();
+    // std::cout << "Kernel COG: (" << cog.x << ", " << cog.y << ", " << cog.z << ")" << std::endl;
+    //     float dx = (kw / 2.0f) - cog.x;
+    //     float dy = (kh / 2.0f) - cog.y;
+    //     float dz = (kd / 2.0f) - cog.z;
+    //     std::cout << "Shifting kernel by (" << dx << ", " << dy << ", " << dz << ")" << std::endl;
+    //     shift(kernel, dx, dy, dz);
 
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     //カーネルの総和を１にノーマライズ
     NormalizeImageSum1(kernel);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     // カーネルのサイズを画像サイズに合わせる
     int kx0 = (cw - kw) / 2;
@@ -232,7 +232,7 @@ int main() {
     cropInPlace(kernel, kernelResized, -kx0, -ky0, -kz0);
     float halfcw = cw/2.0, halfch = ch/2.0, halfcd = cd/2.0;
     shift(kernelResized, halfcw, halfch, halfcd);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     std::cout << "Kernel size: " << kernelResized.width << "x" << kernelResized.height << "x" << kernelResized.depth << std::endl;
 
@@ -244,41 +244,45 @@ int main() {
     // ImageND croppedNoise = crop(noiseImage, x0, y0, z0, cw, ch, cd);
     ImageND croppedNoise(cw,ch,cd);
     cropInPlace(noiseImage,croppedNoise, x0, y0, z0);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
     
     invert(croppedNoise);
 
 //コンボリューションマニピュレータにカーネル、ノイズ、パラメータを格納しインスタンスを生成
     CudaConvolutionManipulator convolv(epsilon, signalSpectol, kernelResized, croppedNoise);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     Release(kernel);
     Release(kernelResized);
     Release(croppedNoise);
     Release(noiseImage);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     CUImageND cutopimg(cw, ch, cd);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     CUImageND cubottomimg(cw,ch,cd);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     CUImageND curectopimg(cw,ch,cd);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
 
     CUImageND curecbottomimg(cw,ch,cd);
-    std::cout << __LINE__ << " "; printMemoryUsage();
+    
     
 #endif //DECONVOLVED
+
+    std::vector<MicroTrack> top_tracks_all;
+    std::vector<MicroTrack> bottom_tracks_all;
+
     for(int n = start_view_id; n <= end_view_id; n++){
         std::cout << "Processing index " << n << std::endl;
 
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
         std::string inputDir_num = inputDir + "\\" + std::to_string(n);
         #ifndef Debug
-        std::string outputDir = inputDir_num + "\\Output";
-        std::string outputDir_MT = inputDir + "\\MicroTrack\\" + std::to_string(n) + "\\";
+        std::string outputDir = inputDir_num + "\\Output2";
+        std::string outputDir_MT = inputDir + "\\MicroTrack2\\" + std::to_string(n) + "\\";
 
         #else 
         std::string outputDir = inputDir_num + "\\Debug_Output";
@@ -300,20 +304,20 @@ int main() {
         // Load image
         double duration_s;
         ImageND original_img(width, height, depth);
-        std::cout << __LINE__ << " "; printMemoryUsage();//27003.7 MB
+        //27003.7 MB
 
         Timer::Time loadImageStart = timer.GetTime();
         loadImageAutoFast(inputDir_num, original_img, bitDepth, true);
         Timer::Time loadImageEnd = timer.GetTime();
         duration_s = Timer::GetDurationSeconds(loadImageStart, loadImageEnd);
         std::cout << "loadImage took time; " << duration_s << " sec" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();//30679.3 MB
+        //30679.3 MB
 
         // ImageND img = crop(original_img, x0, y0, 0, cw, ch, depth);
         ImageND img(cw,ch,depth);
         cropInPlace(original_img, img, x0,y0,0);
         Release(original_img);
-        std::cout << __LINE__ << " "; printMemoryUsage();//30679.4 MB
+        //30679.4 MB
 
         //Flat field**********************************************
         std::cout << "Start FFC for dataset " << n << std::endl;
@@ -341,14 +345,14 @@ int main() {
         duration_s = Timer::GetDurationSeconds(FFCApplyStart, FFCApplyEnd);
         std::cout << "FFCApply took time; " << duration_s << " sec" << std::endl;
         std::cout << "FFC complete, Start Zaxis shading correction" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();// 30680.1 MB
+        // 30680.1 MB
 
         Timer::Time ZSCStart = timer.GetTime();
         zaxis_shading_correction(img);
         Timer::Time ZSCEnd = timer.GetTime();
         duration_s = Timer::GetDurationSeconds(ZSCStart, ZSCEnd);
         std::cout << "ZSC took time; " << duration_s << " sec" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();//30680.1 MB.
+        //30680.1 MB.
         
         Timer::Time ImageSaveStart = timer.GetTime();
         std::cout << "Complete. data saving..." << std::endl;
@@ -360,14 +364,14 @@ int main() {
         duration_s = Timer::GetDurationSeconds(ImageSaveStart, ImageSaveEnd);
         std::cout << "ImageSave took time; " << duration_s << " sec" << std::endl;
         std::cout << "Finish Basic preparation" << n << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();// 30680.1 MB
+        // 30680.1 MB
 
 
         //Deconvolution**********************************************************************
         std::cout << "Start Deconvoluton" << std::endl;
 
         invert(img);
-        std::cout << __LINE__ << " "; printMemoryUsage();//30680.1 MB
+        //30680.1 MB
 
         // ImageND topImage    = crop(img, 0, 0, 0, img.width, img.height, img.depth / 2);
         // ImageND bottomImage = crop(img, 0, 0, img.depth / 2, img.width, img.height, img.depth / 2);
@@ -377,7 +381,7 @@ int main() {
         cropInPlace(img, topImage, 0,0,0);
         cropInPlace(img, bottomImage, 0,0, img.depth/2);
         Release(img);
-        std::cout << __LINE__ << " "; printMemoryUsage();//30680.1 MB
+        //30680.1 MB
 
         //分割した画像をそれぞれ既定のサイズまで拡張*
         
@@ -388,11 +392,11 @@ int main() {
         std::cout << "device image: " << cutopimg.getW() << "x" << cutopimg.getH() << "x" << cutopimg.getD() << std::endl;
         cutopimg.copyToDevice(&topImage);
         cubottomimg.copyToDevice(&bottomImage);
-        std::cout << __LINE__ << " "; printMemoryUsage();//30680.1 MB
+        //30680.1 MB
 
         ImageND toprecon(topImage.width, topImage.height, topImage.depth);
         ImageND bottomrecon(bottomImage.width, bottomImage.height, bottomImage.depth);
-        std::cout << __LINE__ << " "; printMemoryUsage();//34687.8 MB
+        //34687.8 MB
 
         std::cout << "[Deconv] deconvolution start" << std::endl;
         Timer::Time DeconvStart = timer.GetTime();
@@ -403,7 +407,7 @@ int main() {
         std::cout << "[Deconv] Deconvolution took time: " << duration_s << std::endl;
         
         std::cout << "Deconvolution completed" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();//34688 MB
+        //34688 MB
         
         curectopimg.copyToHost(&toprecon);
         curecbottomimg.copyToHost(&bottomrecon);
@@ -412,14 +416,14 @@ int main() {
         NormalizeImage(toprecon);
         NormalizeImage(bottomrecon);
         std::cout << "Normalize finished" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         //0.1以下の値をゼロクリア
-        ZeroClear(toprecon, 0.1f);
-        ZeroClear(bottomrecon, 0.1f);
+        // ZeroClear(toprecon, 0.03f);
+        // ZeroClear(bottomrecon, 0.03f);
         
         std::cout << "Zero Clear finished" << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
         
         flipInX(toprecon);
         flipInX(bottomrecon);
@@ -429,7 +433,7 @@ int main() {
         // medianFilter(bottomrecon, 3);
 
         // ImageND expandedbottomrecon = crop(bottomrecon, 0, 0, z0, cw, ch, depth/2);
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         if(n % 100 == 0){
             std::string outputDir_psf = outputDir + "\\psf\\";
@@ -454,20 +458,20 @@ int main() {
         Release(topImage);
         Release(bottomImage);
         
-        std::cout << __LINE__ << " "; printMemoryUsage();//30680.1 MB
+        //30680.1 MB
 
         std::vector<Cluster> topclusters = Clustering(toprecon, clustering_threshold, CLST_DFS);
         std::vector<Cluster> bottomclusters = Clustering(bottomrecon, clustering_threshold, CLST_DFS);
         
         Release(toprecon);
         Release(bottomrecon);
-        std::cout << __LINE__ << " "; printMemoryUsage();//26715.4 MB
+        //26715.4 MB
 
         // makeDirectory(outputDir);
         makeDirectory(outputDir + "\\cluster");
         SaveClusters(topclusters, outputDir + "\\cluster\\top_clusters.clst");
         SaveClusters(bottomclusters, outputDir + "\\cluster\\bottom_clusters.clst");
-        std::cout << __LINE__ << " "; printMemoryUsage();//26717 MB
+        //26717 MB
 
         // std::cout << topclusters.size() << std::endl;
         // std::cout << bottomclusters.size() << std::endl;
@@ -477,7 +481,7 @@ int main() {
         std::string clstinputDir = inputDir_num + "\\Output\\cluster";
         std::vector< Cluster> topclusters = LoadClusters(clstinputDir + "\\top_clusters.clst");
         std::vector< Cluster> bottomclusters = LoadClusters(clstinputDir + "\\bottom_clusters.clst");
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
 #endif
         std::cout << "Clusters found: " << topclusters.size() << ", " << bottomclusters.size() << std::endl;
@@ -497,7 +501,7 @@ int main() {
         for(auto& cluster: topclusters){
             cluster.translate(xoffsetpix, yoffsetpix, 0);
         }
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
 
         std::cout << "Detecting surfaces..." << std::endl;
@@ -506,7 +510,7 @@ int main() {
         std::filesystem::path topSurfaceRootPath = std::filesystem::path(outputDir_MT) / "top_surface.root";
         std::filesystem::path bottomSurfacePngPath = std::filesystem::path(outputDir_MT) / "bottom_surface.png";
         std::filesystem::path bottomSurfaceRootPath = std::filesystem::path(outputDir_MT) / "bottom_surface.root";
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         auto topsurfaces = SurfaceDetection(topclusters, depth, zpitch, binsforsurfdetection, surface_clusters_threshold,
             topSurfacePngPath.string(), topSurfaceRootPath.string(), SurfaceDetection_ClusterDistribution);
@@ -515,7 +519,7 @@ int main() {
 
         std::cout << "Top surfaces: " << topsurfaces.first << ", " << topsurfaces.second << std::endl;
         std::cout << "Bottom surfaces: " << bottomSurfaces.first << ", " << bottomSurfaces.second << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         std::string surfaceFilepath = outputDir_MT + "\\surfaces.txt";
         std::ofstream surfaceFile(surfaceFilepath);
@@ -532,7 +536,7 @@ int main() {
         } else {
             std::cerr << "[ERROR] Could not write surfaces.txt" << std::endl;
         }
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         //クラスターを点群にコンバート
         std::cout << "Converting clusters to point clouds..." << std::endl;
@@ -543,7 +547,7 @@ int main() {
         PointCloud topPointCloud_3D = converter.convertToPointCloudByCentroid(topclusters);
         PointCloud bottomPointCloud_3D = converter.convertToPointCloudByCentroid(bottomclusters);
 
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
         
         std::cout << "Top point cloud size: " << topPointCloud.getSize() << std::endl;
         std::cout << "Top candidate point cloud size: " << topPointCloud_3D.getSize() << std::endl;
@@ -551,8 +555,8 @@ int main() {
         std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
         std::cout << "Bottom candidate point cloud size: " << bottomPointCloud_3D.getSize() << std::endl;
         
-
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
+        
 
         //マイクロトラック検出
         std::cout << "Detecting MicroTracks..." << std::endl;
@@ -564,7 +568,7 @@ int main() {
             float tanX = dx / dz, tanY = dy / dz;
             return sqrt(tanX * tanX + tanY * tanY) < 0.2f;
         };
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         
         //マイクロトラックビルダーの作成
@@ -587,7 +591,7 @@ int main() {
 
         std::cout << "Top tracks size: " << topTracks.size() << std::endl;
         std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         //トラックごとに輝度値の極大値となるような点のみを保持していく
         for(auto& mt : topTracks){
@@ -602,7 +606,7 @@ int main() {
             }
             mt.points = filteredPoints;
         }
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
 
         for(auto& mt : bottomTracks){
             std::vector<point>filteredPoints;
@@ -616,7 +620,7 @@ int main() {
             }
             mt.points = filteredPoints;
         }
-        std::cout << __LINE__ << " "; printMemoryUsage();
+        
         
         //マイクロトラックのリフィット
         std::cout << "Refitting MicroTracks..." << std::endl;
@@ -632,165 +636,18 @@ int main() {
 
         saveMicroTracks(topTracks, topTrackFilename.string(), xoffset, yoffset);
         saveMicroTracks(bottomTracks, bottomTrackFilename.string(), xoffset, yoffset);
-        std::cout << __LINE__ << " "; printMemoryUsage();
-
+        
+        top_tracks_all.insert(top_tracks_all.end(), topTracks.begin(), topTracks.end());
+        bottom_tracks_all.insert(bottom_tracks_all.end(), bottomTracks.begin(), bottomTracks.end());
+        std::cout << "MicroTrack detection complete for index " << n << std::endl;
     }
+    std::string mtoutputDir = inputDir + "\\MicroTrack2_all\\";
+    saveMicroTracks(top_tracks_all, mtoutputDir + "\\All_TopMT.root", 0.0f, 0.0f);
+    saveMicroTracks(bottom_tracks_all, mtoutputDir + "\\All_BottomMT.root", 0.0f, 0.0f);
     return 0;
 }
 
-float estimate_background(ImageND& input, int nslice) {
-    const size_t N = static_cast<size_t>(input.width) * input.height;
-    std::vector<float> data(N);
 
-    for (int i = 0; i < input.height; i++) {
-        for (int j = 0; j < input.width; j++) {
-            int index = j + i * input.width;
-            data[index] = input.at(j, i, nslice);
-        }
-    }
-
-    size_t k = static_cast<size_t>(N * 0.05); // 上位5%
-    if (k == 0) k = 1;
-
-    std::nth_element(data.begin(), data.begin() + k, data.end(), std::greater<float>());
-    float sum = std::accumulate(data.begin(), data.begin() + k, 0.0f);
-
-    return sum / k;
-}
-
-
-void zaxis_shading_correction(ImageND& images) {
-    Timer timer;
-    const size_t N = static_cast<size_t>(images.width) * images.height;
-    const int nimages = images.depth;
-
-    std::vector<float> backgrounds(nimages);
-    backgrounds.reserve(nimages);
-
-    Timer::Time start = timer.GetTime();
-   
-    #pragma omp parallel for
-    for (int i = 0; i < nimages; i++) {
-        float bg = estimate_background(images, i);
-        backgrounds[i] = bg;
-    }
-
-    Timer::Time end = timer.GetTime();
-    double duration_s = Timer::GetDurationSeconds(start, end);
-    std::cout << "Background estimation took " << duration_s << " sec" << std::endl;
-
-    // 全体の基準値
-    float global_bg = std::accumulate(backgrounds.begin(), backgrounds.end(), 0.0f) 
-                      / backgrounds.size();
-
-    // 補正（スケーリング方式）
-    start = timer.GetTime();
-
-    #pragma omp parallel for
-    for (int i = 0; i < nimages; i++) {
-        float scale = global_bg / backgrounds[i];
-        float* slice_ptr = images.data + static_cast<size_t>(i) * N;
-        for (size_t j = 0; j < N; j++) {
-            slice_ptr[j] *= scale;
-        }
-    }
-
-    end = timer.GetTime();
-    duration_s = Timer::GetDurationSeconds(start, end);
-    std::cout << "Calibration took " << duration_s << " sec" << std::endl;
-}
-
-
-void NormalizeImage(ImageND& input){
-    //0~1に正規化
-    float maxVal = 0.0f;
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                if(input.at(x, y, z) > maxVal) {
-                    maxVal = input.at(x, y, z);
-                }
-            }
-        }
-    }
-    std::cout << "Max value: " << maxVal << std::endl;
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                input.at(x, y, z) /= maxVal;
-            }
-        }
-    }
-}
-
-
-void NormalizeImageSum1(ImageND& input){
-    double sum = 0.0f;
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                sum += input.at(x, y, z);
-            }
-        }
-    }
-    std::cout << "Sum: " << sum << std::endl;
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                input.at(x, y, z) /= static_cast<float>(sum);
-            }
-        }
-    }
-}
-void ZeroClear(ImageND& input, float threshold){
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                if(input.at(x, y, z) < threshold) {
-                    input.at(x, y, z) = 0.0f;
-                }
-            }
-        }
-    }
-}
-
-void BackgroundClear(ImageND& input) {
-    std::vector<float> rim;
-    rim.reserve((input.width * input.height +
-                 input.height * input.depth +
-                 input.width * input.depth) * 2);
-
-    // 外周画素を収集
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                if (x == 0 || x == input.width-1 ||
-                    y == 0 || y == input.height-1 ||
-                    z == 0 || z == input.depth-1) {
-                    rim.push_back(input.at(x, y, z));
-                }
-            }
-        }
-    }
-
-    if (rim.empty()) return;
-
-    // 背景を中央値で推定
-    std::nth_element(rim.begin(), rim.begin() + rim.size()/2, rim.end());
-    double background = rim[rim.size()/2];
-    std::cout << "Estimated background: " << background << std::endl;
-
-    // 背景を引いて、負値は0にクリップ
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                float v = input.at(x, y, z) - (float)background;
-                if (v < 0.0f) v = 0.0f;
-                input.at(x, y, z) = v;
-            }
-        }
-    }
-}
 
 
 StageRec GetStageReco(const std::string& filename, int targetID) {

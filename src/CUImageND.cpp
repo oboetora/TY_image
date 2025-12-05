@@ -21,7 +21,7 @@ void MemoryCheck() {
 }
 
 
-CUImageND::CUImageND(ImageND* image) : imageND(image), dev_data(0), dev_complexdata(0), m_isComplex(false), m_ownsData(true) {
+CUImageND::CUImageND(ImageND* image) : imageND(image), m_dev_data(0), m_dev_complexdata(0), m_isComplex(false), m_ownsData(true) {
     if (!isCudaAvailable()) {
         throw std::runtime_error("CUDA is not available");
     }
@@ -29,10 +29,10 @@ CUImageND::CUImageND(ImageND* image) : imageND(image), dev_data(0), dev_complexd
     m_depth = imageND->depth;
     m_height = imageND->height;
     allocateGpuMemory();
-    CUDA_CHECK(cudaMemcpy(dev_data, imageND->data, sizeof(float) * imageND->width * imageND->height * imageND->depth, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(m_dev_data, imageND->data, sizeof(float) * imageND->width * imageND->height * imageND->depth, cudaMemcpyHostToDevice));
 }
 
-CUImageND::CUImageND(int width, int height, int depth, bool isComplex) : imageND(nullptr), dev_data(0), dev_complexdata(0), m_isComplex(isComplex), m_ownsData(true) {
+CUImageND::CUImageND(int width, int height, int depth, bool isComplex) : imageND(nullptr), m_dev_data(0), m_dev_complexdata(0), m_isComplex(isComplex), m_ownsData(true) {
     if (!isCudaAvailable()) {
         throw std::runtime_error("CUDA is not available");
     }
@@ -54,7 +54,7 @@ float* CUImageND::getGpuData() const {
     if (m_isComplex) {
         throw std::runtime_error("Image data is complex, use getGpuComplexData()");
     }
-    return dev_data;
+    return m_dev_data;
 }
 
 
@@ -62,7 +62,7 @@ ComplexF* CUImageND::getGpuComplexData() const {
     if (!m_isComplex) {
         throw std::runtime_error("Image data is not complex, use getGpuData()");
     }
-    return dev_complexdata;
+    return m_dev_complexdata;
 }
 
 const ImageND* CUImageND::getImageND() const {
@@ -76,14 +76,14 @@ void CUImageND::copyToHost(ImageND* image) const {
     if (m_isComplex) {
          throw std::runtime_error("Image data is complex, use copyComplexToHost");
     }
-    CUDA_CHECK(cudaMemcpy(image->data, dev_data, sizeof(float) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(image->data, m_dev_data, sizeof(float) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
 }
 
 void CUImageND::copyToHostComplex(ComplexF* fftimage) const{
     if (!m_isComplex) {
          throw std::runtime_error("Image data is not complex, use copyToHost");
     }
-    CUDA_CHECK(cudaMemcpy((ComplexF*) fftimage, (ComplexF*) dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy((ComplexF*) fftimage, (ComplexF*) m_dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth, cudaMemcpyDeviceToHost));
 }
 
 void CUImageND::copyToDevice(ImageND* image) const{
@@ -93,23 +93,35 @@ void CUImageND::copyToDevice(ImageND* image) const{
     if(m_width != image->width || m_height != image->height || m_depth != image->depth){
         throw std::runtime_error("Image size is not match to the memory");
     }
-    CUDA_CHECK(cudaMemcpy((float*)dev_data, (float*)image->data, sizeof(float)*m_width*m_height*m_depth, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy((float*)m_dev_data, (float*)image->data, sizeof(float)*m_width*m_height*m_depth, cudaMemcpyHostToDevice));
 }
 
 void CUImageND::scale(float factor) {
-    CUImageKernel::Scale(dev_data, m_width, m_height, m_depth, factor); // CUDAKernels::launchScaleKernel を呼び出す
+    CUImageKernel::Scale(m_dev_data, m_width, m_height, m_depth, factor); // CUDAKernels::launchScaleKernel を呼び出す
     cudaDeviceSynchronize(); // エラーチェックのために同期
+}
+
+voxel CUImageND::max_voxel(){
+    voxel output;
+    float max_val;
+    int max_index;
+    CUImageKernel::Max(m_dev_data,m_width,m_height,m_depth,&max_val,&max_index);
+
+    output.x = max_index % m_width;
+    output.y = (max_index / m_width) % m_height;
+    output.z = max_index / (m_width * m_height);
+    output.value = max_val;
+    
+    return output;
 }
 
 void CUImageND::allocateGpuMemory() {
     cudaError_t cudaErr;
     if (!m_isComplex) {
-        std::cout << "before cudamalloc: "; MemoryCheck();
-        cudaErr = cudaMalloc((void**)&dev_data, sizeof(float) * m_width * m_height * m_depth);
-        std::cout << "after cudamalloc: "; MemoryCheck();
+        cudaErr = cudaMalloc((void**)&m_dev_data, sizeof(float) * m_width * m_height * m_depth);
 
     } else {
-        cudaErr = cudaMalloc((void**)&dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth);
+        cudaErr = cudaMalloc((void**)&m_dev_complexdata, sizeof(ComplexF) * m_width * m_height * m_depth);
     }
 
     if (cudaErr != cudaSuccess) {
@@ -121,18 +133,18 @@ void CUImageND::allocateGpuMemory() {
 
 void CUImageND::freeGpuMemory() {
     cudaError_t cudaErr;
-    if (!m_isComplex && dev_data != 0) {
-        cudaErr = cudaFree(dev_data);
+    if (!m_isComplex && m_dev_data != 0) {
+        cudaErr = cudaFree(m_dev_data);
         if (cudaErr != cudaSuccess) {
             std::cerr << "CUDA Error: " << cudaGetErrorString(cudaErr) << std::endl;
         }
-        dev_data = 0;
-    } else if (m_isComplex && dev_complexdata != 0) {
-        cudaErr = cudaFree(dev_complexdata);
+        m_dev_data = 0;
+    } else if (m_isComplex && m_dev_complexdata != 0) {
+        cudaErr = cudaFree(m_dev_complexdata);
          if (cudaErr != cudaSuccess) {
             std::cerr << "CUDA Error: " << cudaGetErrorString(cudaErr) << std::endl;
         }
-        dev_complexdata = 0;
+        m_dev_complexdata = 0;
     }
 }
 

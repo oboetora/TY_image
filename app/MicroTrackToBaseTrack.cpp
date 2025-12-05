@@ -176,7 +176,7 @@ int main(int argc, char* argv[]) {
 
     YoshimotoParams params;
     BaseTrackBuilder builder(5, params, 0.0f);
-    baseTracks = builder.build(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder, topthick, bottomthick);
+    baseTracks = builder.build_universal(loadedTopTracks, loadedBottomTracks, topBorder, bottomBorder, topthick, bottomthick);
     std::cout << "Base tracks size: " << baseTracks.size() << std::endl;
 
     //ゴーストリジェクション
@@ -231,6 +231,7 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < baseTracks.size(); i++) {
         auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
         if (it == rejected_iterator.end()) {
+            baseTracks[i].setviewid(nview);
             filteredBaseTracks.push_back(baseTracks[i]);
         }
     }

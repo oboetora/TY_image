@@ -6,7 +6,11 @@
 #include "Image/ImageND.h"
 #include "Image/Filter.h"
 #include "Image/RawIO.h"
+#include "Image/RawIOFast.h"
 #include "Image/Crop.h"
+
+#include "Image/BasicProcessing.h"
+#include "FlatField/FlatField.h"
 
 #include "Cluster/Cluster.h"
 #include "Cluster/Clustering.h"
@@ -39,55 +43,102 @@
 #include "TTree.h"
 
 
-std::string inputDir = "G:\\PSF\\RepeatMeasure\\sample1_Center_100nmpitch";
-int width = 320;
-int height = 256;
+std::string inputDir = "G:\\PSF\\RepeatMeasure\\sample5_Center_100nmpitch";
+std::string calibrationDir = "C:\\Scanning\\Calibration\\10bit\\FFC\\";
+int width = 1280;
+int height = 1024;
 int depth = 300;
 
-int ndata = 100;
+int cw = 320;
+int ch = 256;
+int cd = depth;
 
-void zaxis_shading_correction(ImageND& images);
-float estimate_background(ImageND input);
-void extract_top5percent(ImageND& input, size_t N);
+int ndata = 10;
+
 float getMedian(ImageND& input, voxel center);
 ImageND downsample3D(const ImageND& input, double scaleX, double scaleY, double scaleZ);
 
 int main(int argc, char* argv[]) {
-/********************************************************************
-    std::vector< ImageND> all_images;
-    for(int n = 0; n < ndata; n++){
-        std::string inputDir_num = inputDir + "\\" + std::to_string(n) + "\\Basic_Preparation_ZSC\\FFC";
-        std::string outputDir = inputDir + "\\" + std::to_string(n) + "\\Basic_Preparation_ZSC\\ZSC";
+    ImageND gain(width,height, 1);
+    loadImageAutoFast(calibrationDir + "\\gain.raw", gain, 32, false);
+    ImageND offset(width ,height, 1);
+    loadImageAutoFast(calibrationDir + "\\offset.raw", offset, 32, false);
 
+    int x0 = (width - cw) / 2;
+    int y0 = (height - ch) / 2;
+    int z0 = (depth - cd) / 2;
+
+    ImageND cropped_gain = crop(gain, x0, y0, 0, cw, ch, 1);
+    ImageND cropped_offset = crop(offset, x0, y0, 0, cw, ch, 1);
+
+    std::string cropped_gain_path = inputDir + "\\cropped_gain.raw";
+    std::string cropped_offset_path = inputDir + "\\cropped_offset.raw";
+    saveImageAuto(cropped_gain_path, cropped_gain, 32, false);
+    saveImageAuto(cropped_offset_path, cropped_offset, 32, false);
+    std::vector< ImageND> all_images;
+
+
+    for(int n = 0; n < ndata; n++){
+        std::string inputDir_num = inputDir + "\\" + std::to_string(n);
+        std::string outputDir = inputDir + "\\" + std::to_string(n) + "\\Basic_Preparation_ZSC\\ZSC";
+        std::cout << "Processing dataset " << n << std::endl;
         makeDirectory(outputDir);
         // Load image
-        ImageND img(width, height, depth);
-        loadImageAuto(inputDir_num, img, 32, false);
+        ImageND oimg(width, height, depth);
+        loadImageAutoFast(inputDir_num, oimg, 8, false);
+        std::cout << "Data check: " << oimg.data[0] << ", " << oimg.data[width*height*depth -1] << std::endl;
+        // saveImageAuto(outputDir, oimg, 32, false);
+        ImageND img(cw, ch, cd);
+        cropInPlace(oimg, img, x0, y0, z0);
+        Release(oimg);
+
+        #pragma omp parallel for
+        for(int i = 0;i < img.depth; ++i){
+            ImageND slice(img.width, img.height, 1);
+            cropInPlace(img, slice, 0, 0, i);
+            apply_linear_ffc(slice, cropped_gain_path, cropped_offset_path);
+            int imgsize = img.width*img.height;
+            std::memcpy(img.data+imgsize*i,slice.data,imgsize*sizeof(float));
+
+            Release(slice);
+        }
+
         zaxis_shading_correction(img);
-        saveImageAuto(outputDir, img, 32, false);
+        // saveImageAuto(outputDir, img, 32, false);
         all_images.push_back(img);
     }
 
     ImageND averageImage = ImageND::getAverageImage(all_images);
+    
+    for(auto& image : all_images){
+        Release(image);
+    }
 
     std::string generaloutputDir = inputDir + "\\Average";
     makeDirectory(generaloutputDir);
 
     saveImageAuto(generaloutputDir, averageImage,32,false);
-********************************************************************/
-    ImageND averageImage(width, height, depth);
-    std::string AverageDir = inputDir + "\\average";
-    loadImageAuto(AverageDir, averageImage, 32, false);
+    // ImageND averageImage(width, height, depth);
+    // std::string AverageDir = inputDir + "\\average";
+    // loadImageAuto(AverageDir, averageImage, 32, false);
 
 //バックグラウンド補正
 
 //切り抜き　132, 94, 15x15
-    int psfedgex = 132;
-    int psfedgey = 94;
-    int psfedgez = 50;
+    int psfedgex = 617;
+    int psfedgey = 532;
+    int psfedgez = 0;
     int psfxrange = 15;
     int psfyrange = 15;
-    int psfzrange = 200;
+    int psfzrange = 300;
+
+    //psfedgexはX方向の開始位置。フルサイズ画像での座標なので、cropped画像への対応
+    psfedgex = psfedgex - x0;
+    psfedgey = psfedgey - y0;
+
+    std::cout << psfedgex << ", " << psfedgey << ", " << psfedgez << std::endl;
+    
+
     voxel origin = {psfedgex, psfedgey, psfedgez, 0.0};
     voxel righttop = {psfedgex+psfxrange, psfedgey, psfedgez, 0.0};
     voxel rightbottom = {psfedgex+psfxrange, psfedgey+psfyrange, psfedgez, 0.0};
@@ -96,7 +147,7 @@ int main(int argc, char* argv[]) {
 
     ImageND psfImage = crop(averageImage, psfedgex, psfedgey, psfedgez, psfxrange, psfyrange, psfzrange);
 
-    std::string psfDir = AverageDir + "\\extractedPSF\\0";
+    std::string psfDir = generaloutputDir + "\\extractedPSF\\0";
     makeDirectory(psfDir + "\\pitch100nm");
     saveImageAuto(psfDir + "\\pitch100nm", psfImage, 32, false);
 
@@ -133,7 +184,7 @@ int main(int argc, char* argv[]) {
 
                 if (isBorderX || isBorderY || isBorderZ) {
                     bgValues.push_back(downsampledPSF.at(x, y, z));
-                    std::cout << downsampledPSF.at(x,y,z)<< std::endl;
+                    // std::cout << downsampledPSF.at(x,y,z)<< std::endl;
                 }
             }
         }
@@ -145,7 +196,7 @@ int main(int argc, char* argv[]) {
         size_t mid = bgValues.size() / 2;
         std::nth_element(bgValues.begin(), bgValues.begin() + mid, bgValues.end());
         bgLevel = bgValues[mid]; // 中央値
-        std::cout << bgLevel << std::endl;
+        // std::cout << bgLevel << std::endl;
     }
 
     // 背景を全体から減算（負値は0に丸める）
@@ -196,51 +247,6 @@ float getMedian(ImageND& input, voxel center){
     std::nth_element(neighborhood.begin(), neighborhood.begin() + mid, neighborhood.end());
     return neighborhood[mid];
 }
-
-float estimate_background(ImageND input) {
-    float* data = input.data;
-    size_t N = input.width * input.height;
-    std::span<float> span_data(data, N);
-
-    size_t k = static_cast<size_t>(N * 0.05); // 上位5%
-    if (k == 0) k = 1;
-
-    // nth_element で上位kを前に
-    std::nth_element(span_data.begin(), span_data.begin() + k, span_data.end(),
-                     std::greater<float>());
-
-    // 上位kの平均を背景レベルとする
-    float sum = std::accumulate(span_data.begin(), span_data.begin() + k, 0.0f);
-    return sum / k;
-}
-
-void zaxis_shading_correction(ImageND& images) {
-    size_t N = images.width * images.height;
-    int nimages = images.depth;
-    // まず各スライスごとの背景を計算
-    std::vector<float> backgrounds;
-    backgrounds.reserve(images.depth);
-
-    for (int i = 0; i < nimages; i++) {
-        ImageND slice = crop(images, 0,0,i,images.width, images.height, 1);
-        float bg = estimate_background(slice);
-        backgrounds.push_back(bg);
-    }
-
-    // 全体の基準を決める（例: 平均背景値）
-    float global_bg = std::accumulate(backgrounds.begin(), backgrounds.end(), 0.0f) 
-                      / backgrounds.size();
-
-    // 補正（スケーリング方式）
-    for (size_t i = 0; i < images.depth; i++) {
-        float scale = global_bg / backgrounds[i];
-        
-        for (size_t j = 0; j < N; j++) {
-            images.at(j%images.width, j/images.width, i) *= scale;
-        }
-    }
-}
-
 
 
 // 3Dダウンサンプリング関数

@@ -1,3 +1,5 @@
+#pragma once 
+
 #include "Image/ImageND.h"
 
 //画像の切り出し、ゼロパディング
@@ -59,6 +61,27 @@ void flipInX(ImageND& img){
         }
     }
 }
+
+void flipInY(ImageND& img) {
+    int W = img.width;
+    int H = img.height;
+    int D = img.depth;
+
+    for(int z = 0; z < D; z++){
+        for(int y = 0; y < H/2; y++){
+            int antiy = H - y - 1;
+
+            // 行頭ポインタを取得して高速化
+            float* row1 = &img.data[(size_t)z * W * H + y * W];
+            float* row2 = &img.data[(size_t)z * W * H + antiy * W];
+
+            for(int x = 0; x < W; x++){
+                std::swap(row1[x], row2[x]);
+            }
+        }
+    }
+}
+
 
 void shift(ImageND& img, int dx, int dy, int dz) {
     ImageND shifted(img.width, img.height, img.depth);

@@ -34,13 +34,14 @@ public:
     point getPoint2() const { return point2; }
     float getTx() const { return tx; }
     float getTy() const { return ty; }
+    
 
 private:
     point point1; // 直線上の点 1
     point point2; // 直線上の点 2
     float tx;      // Z 軸に対する X 軸方向の角度(tangent)
     float ty;      // Z 軸に対する Y 軸方向の角度(tangent)
-
+    
     // 角度を計算するヘルパー関数
     void calculateAngles();
 };

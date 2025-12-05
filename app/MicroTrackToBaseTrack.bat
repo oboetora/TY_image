@@ -12,8 +12,8 @@ set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\MicroTrack\%%i"
-    set "OUTPUT=!BASE!\BaseTrack\%%i"
+    set "INPUT=!BASE!\MicroTrack2\%%i"
+    set "OUTPUT=!BASE!\BaseTrack_universal\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (
@@ -22,7 +22,7 @@ for /L %%i in (%START%,1,%END%) do (
 
     echo.
     echo [INFO] Processing folder: %%i
-    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --save-config --numberofview "%%i" -s "!BASE!"
+    "%EXE%" --input "!INPUT!" --output "!OUTPUT!" --numberofview "%%i" --save-config --numberofview "%%i" -s "!BASE!"
 
     if ERRORLEVEL 1 (
         echo [ERROR] Process failed at folder %%i
@@ -33,7 +33,7 @@ for /L %%i in (%START%,1,%END%) do (
     )
 )
 
-"C:\Users\LEPP\src\TY_image\app\build\Release\BT_Merge.exe" "!BASE!/BaseTrack/"
+"C:\Users\LEPP\src\TY_image\app\cubuild\Release\BT_Merge.exe" "!BASE!/BaseTrack_universal/"
 
 echo.
 echo [INFO] All done.

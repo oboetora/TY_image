@@ -24,12 +24,13 @@ int main(int argc, char* argv[]) {
     TChain chain(treeName.c_str());
 
     // 0 から 99 までのファイルを追加
-    for (int i = 0; i <= 99; ++i) {
+    for (int i = 0; i <= 330; ++i) {
         std::ostringstream oss;
         oss << basePath << "/" << i << "/baseTracks.root";
         std::string filepath = oss.str();
 
         chain.Add(filepath.c_str());
+        std::cout << "Added file: " << filepath << "\n";
     }
 
     // マージと保存

@@ -1,3 +1,5 @@
+#pragma once
+
 #include "Image/CUImageND.h"
 #include <cuda_runtime.h>
 #include <cufft.h>
