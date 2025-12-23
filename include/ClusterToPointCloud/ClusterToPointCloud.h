@@ -18,6 +18,9 @@ public:
     // Z スライスの重心を使用して PointCloud を生成する
     PointCloud convertToPointCloudByZSliceCentroid(const std::vector<Cluster>& clusters);
 
+    // 各クラスターのZスライスローカルピークを利用する
+    PointCloud convertToPointCloudByZSlicePeaks(const std::vector<Cluster>& clusters);
+
 private:
     float xpitch;
     float ypitch;

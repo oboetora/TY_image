@@ -64,29 +64,7 @@ void ZeroClear(ImageND& input, float threshold){
 }
 
 void BackgroundClear(ImageND& input) {
-    std::vector<float> rim;
-    rim.reserve((input.width * input.height +
-                 input.height * input.depth +
-                 input.width * input.depth) * 2);
-
-    // 外周画素を収集
-    for(int z = 0; z < input.depth; ++z){
-        for(int y = 0; y < input.height; ++y){
-            for(int x = 0; x < input.width; ++x){
-                if (x == 0 || x == input.width-1 ||
-                    y == 0 || y == input.height-1 ||
-                    z == 0 || z == input.depth-1) {
-                    rim.push_back(input.at(x, y, z));
-                }
-            }
-        }
-    }
-
-    if (rim.empty()) return;
-
-    // 背景を中央値で推定
-    std::nth_element(rim.begin(), rim.begin() + rim.size()/2, rim.end());
-    double background = rim[rim.size()/2];
+    float  background = estimate_background(input, input.depth/2);
 
     // 背景を引いて、負値は0にクリップ
     for(int z = 0; z < input.depth; ++z){

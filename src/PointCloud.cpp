@@ -35,3 +35,32 @@ point* PointCloud::getPoint(int id) {
     }
     return nullptr; // ID が見つからなかった
 }
+
+point PointCloud::getCOG()
+{
+    point c = {0, 0, 0, 0, 0};  // 結果（value は総和にするか後で使わないなら0）
+
+    double sumW = 0.0;
+    double sx = 0.0, sy = 0.0, sz = 0.0;
+
+    for (const auto& p : points) {
+        double w = p.value;  // 重み
+
+        sx += p.x * w;
+        sy += p.y * w;
+        sz += p.z * w;
+
+        sumW += w;
+    }
+
+    if (sumW > 0.0) {
+        c.x = sx / sumW;
+        c.y = sy / sumW;
+        c.z = sz / sumW;
+    }
+
+    c.value = sumW;  // 総重みを入れたいならここに記録（不要なら消してOK）
+
+    return c;
+}
+

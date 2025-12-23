@@ -53,6 +53,8 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
 // 追加: MicroTrackのロード関数
 std::vector<MicroTrack> loadMicroTracks(const std::string& filename);
 
+std::vector<MicroTrack> GhostRejection(std::vector<MicroTrack>& input_tracks, float distance_threshold, float angle_threshold);
+
 class MicroTrackBuilder {
 private:
     float cylinderRadius;

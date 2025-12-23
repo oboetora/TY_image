@@ -3,6 +3,7 @@
 #include "Image/CUImageKernel.h"
 #include <cuda_runtime.h>
 #include <iostream>
+#include "utility.h"
 
 
 
@@ -99,7 +100,10 @@ void CUImageND::copyToDevice(ImageND* image) const{
 void CUImageND::scale(float factor) {
     CUImageKernel::Scale(m_dev_data, m_width, m_height, m_depth, factor); // CUDAKernels::launchScaleKernel を呼び出す
     cudaDeviceSynchronize(); // エラーチェックのために同期
+    
 }
+
+
 
 voxel CUImageND::max_voxel(){
     voxel output;
@@ -113,6 +117,18 @@ voxel CUImageND::max_voxel(){
     output.value = max_val;
     
     return output;
+}
+
+void CUImageND::normalize(){
+    voxel maximumvoxel = max_voxel();
+    float maxval = maximumvoxel.value;
+    std::cout << maximumvoxel.value << std::endl;
+    scale(1.0/maxval);
+}
+
+void CUImageND::backgroundclip(float percent){
+    float background = CUImageKernel::BrightnessPixelsMean(m_dev_data, m_width, m_height, m_depth, 0.05);
+    CUImageKernel::Clip(m_dev_data, m_width, m_height, m_depth, background);
 }
 
 void CUImageND::allocateGpuMemory() {

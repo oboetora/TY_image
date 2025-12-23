@@ -258,7 +258,7 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
     TClonesArray* pointsArray = new TClonesArray("TVector3");
     tree->Branch("points", &pointsArray, 32000, 0);
 
-
+    tree->Branch("ph", &ph, "ph/I");
     tree->Branch("rawid", &rawid, "rawid/L");
     tree->Branch("pl", &pl, "pl/I");
     tree->Branch("isg", &isg, "isg/I");
@@ -318,6 +318,10 @@ void saveMicroTracks(const std::vector<MicroTrack>& tracks, const std::string& f
         ax = track.getTx();
         ay = track.getTy();
         layerID = track.getLayerID();
+
+        ph = static_cast<int>(track.points.size());
+
+
 
         // ---- TClonesArray に座標を追加 ----
         for (const auto& pt : track.points) {
@@ -836,4 +840,101 @@ bool mergeTracksConnection(std::vector<MicroTrack> &input_tracks, double d_thres
 
     std::cout << "Track merging complete. " << input_tracks.size() << " tracks remaining." << std::endl;
     return true;
+}
+
+
+
+std::vector<MicroTrack> GhostRejection(std::vector<MicroTrack>& input_tracks, float distance_threshold, float angle_threshold) {
+    if (input_tracks.empty()) return {};
+
+    // 1. 点数が多い順（信頼度が高い順）にソートする
+    std::sort(input_tracks.begin(), input_tracks.end(), [](const MicroTrack& a, const MicroTrack& b) {
+        return a.getPoints().size() > b.getPoints().size();
+    });
+
+    std::vector<bool> isGhost(input_tracks.size(), false);
+    std::vector<MicroTrack> output_tracks;
+
+    for (size_t i = 0; i < input_tracks.size(); ++i) {
+        if (isGhost[i]) continue;
+
+        const auto& track_base = input_tracks[i];
+        
+        // トラックの方向ベクトルと重心を取得（クラスにメソッドがない場合は計算する必要があります）
+        // ここでは仮定として、始点(P1)と終点(P2)から計算します。
+        // ※MicroTrackの実装に合わせて調整してください
+        auto p1_base = track_base.getPointOnTrackByZ(0);
+        auto p2_base = track_base.getPointOnTrackByZ(400);
+
+        // ベースの方向ベクトル（正規化推奨）
+        float vx_base = p2_base.x - p1_base.x;
+        float vy_base = p2_base.y - p1_base.y;
+        float vz_base = p2_base.z - p1_base.z; // 3Dの場合
+        float len_base = std::sqrt(vx_base*vx_base + vy_base*vy_base + vz_base*vz_base);
+        if(len_base > 0){ vx_base/=len_base; vy_base/=len_base; vz_base/=len_base; }
+
+        // ベースの重心（中点）
+        float cx_base = (p1_base.x + p2_base.x) / 2.0f;
+        float cy_base = (p1_base.y + p2_base.y) / 2.0f;
+        float cz_base = (p1_base.z + p2_base.z) / 2.0f;
+
+        for (size_t j = i + 1; j < input_tracks.size(); ++j) {
+            if (isGhost[j]) continue;
+            
+
+            const auto& track_target = input_tracks[j];
+            
+            // ターゲットの情報を取得
+            auto p1_target = track_target.getPointOnTrackByZ(0);
+            auto p2_target = track_target.getPointOnTrackByZ(400);
+
+            // --- 角度判定 (内積を使うと高速で正確) ---
+            float vx_target = p2_target.x - p1_target.x;
+            float vy_target = p2_target.y - p1_target.y;
+            float vz_target = p2_target.z - p1_target.z;
+            float len_target = std::sqrt(vx_target*vx_target + vy_target*vy_target + vz_target*vz_target);
+            if(len_target > 0){ vx_target/=len_target; vy_target/=len_target; vz_target/=len_target; }
+
+            // 内積 = cos(theta)。 1に近いほど平行。-1に近いほど逆向き平行。
+            float dot = vx_base * vx_target + vy_base * vy_target + vz_base * vz_target;
+            float angle_diff = std::acos(std::fabs(dot)); // 0 〜 PI/2
+
+            // 閾値チェック（角度）
+            if (angle_diff > angle_threshold) continue;
+
+
+            // --- 距離判定 (重心間の距離、または直線への距離) ---
+            // 簡易版: 重心同士の距離で判定
+            float cx_target = (p1_target.x + p2_target.x) / 2.0f;
+            float cy_target = (p1_target.y + p2_target.y) / 2.0f;
+            float cz_target = (p1_target.z + p2_target.z) / 2.0f;
+
+            float dx = cx_base - cx_target;
+            float dy = cy_base - cy_target;
+            float dz = cz_base - cz_target;
+            float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
+
+            // もし「長い直線の一部だけ重なっている」ケースを考慮するなら、
+            // 「ターゲットの重心からベース直線への垂直距離」を計算する方が安全です。
+            // float perp_dist = ... (外積を使って計算)
+
+            // 閾値チェック（距離）
+            if (dist < distance_threshold) {
+                // 重複とみなす。
+                // 既にソート済みなので、iの方が点数が多い（または同等）。
+                // したがって、無条件で j を消せばよい。
+                isGhost[j] = true;
+            }
+        }
+    }
+
+    // 出力リスト構築
+    output_tracks.reserve(input_tracks.size());
+    for (size_t i = 0; i < input_tracks.size(); ++i) {
+        if (!isGhost[i]) {
+            output_tracks.push_back(input_tracks[i]);
+        }
+    }
+
+    return output_tracks;
 }

@@ -393,64 +393,85 @@ std::vector<Line> LineDetection_candidatelist(
     const PointCloud& cloud,
     const PointCloud& candidate_cloud,
     float cylinderRadius,
-    float cylinderHeight, // 無視される
+    float cylinderHeight,
     int minInliers,
-    float voxelSize,      // 無視される（必要なら later で）
+    float voxelSize,
     LineCandidateCut cutFunc
 ){
     std::vector<Line> detectedLines;
-    // サイズを Nc に変更
-    std::vector<bool> excluded_indices(candidate_cloud.getSize(), false);
-
+    
     const auto& points = cloud.getPoints();
     const auto& candidate_points = candidate_cloud.getPoints();
     const size_t N = points.size();
     const size_t Nc = candidate_points.size();
+    
+    // 除外フラグ（現状ロジックでは更新されていないため、読み取り専用として扱います）
+    // もし貪欲法的に更新する場合は並列化のアプローチが変わりますが、今回はコメントアウトされている前提で進めます。
+    std::vector<bool> excluded_indices(Nc, false);
 
-    for (size_t i = 0; i < Nc; ++i) {
+    // detectedLinesへの書き込み競合を防ぐため、スレッドごとに一時保存するか、Criticalセクションを使います。
+    // ここではCriticalを使いますが、ロック時間を減らす工夫をしています。
+    
+    // 外側のループを並列化
+    #pragma omp parallel for schedule(dynamic)
+    for (int i = 0; i < Nc; ++i) {
         if (excluded_indices[i]) continue;
 
-        int best_index = -1;
+        int best_j = -1;
         int max_inliers = 0;
-        std::vector<int> best_inlier_indices;
 
-        // 内側のループの条件も修正
+        const point& p1 = candidate_points[i];
+
+        // --- 探索フェーズ ---
         for (size_t j = i + 1; j < Nc; ++j) {
             if (excluded_indices[j]) continue;
 
-            const point& p1 = candidate_points[i];
             const point& p2 = candidate_points[j];
-
             if (cutFunc && !cutFunc(p1, p2)) continue;
 
-            point origin = p1;
-            point direction = normalize(subtract(p2, p1));
+            // ベクトル計算の正規化などをここで行う
+            point direction = subtract(p2, p1);
+            // ※ここでnormalizeのコストがかかる場合、簡易チェックを入れると良い
+            direction = normalize(direction);
 
-            std::vector<int> inlier_indices;
+            // 【重要】ここで vector を作らず、カウントだけ行う
+            int current_inliers = 0;
+            
+            // SIMD化のヒント（コンパイラによる自動ベクトル化を期待）
             for (size_t k = 0; k < N; ++k) {
-                //ここは変わらない
-                if (isPointInsideCylinder(points[k], origin, direction, cylinderRadius)) {
-                    inlier_indices.push_back(static_cast<int>(k));
+                if (isPointInsideCylinder(points[k], p1, direction, cylinderRadius)) {
+                    current_inliers++;
                 }
             }
 
-            if (inlier_indices.size() >= static_cast<size_t>(minInliers) &&
-                inlier_indices.size() > static_cast<size_t>(max_inliers)) {
-                max_inliers = static_cast<int>(inlier_indices.size());
-                best_index = static_cast<int>(j);
-                best_inlier_indices = std::move(inlier_indices);
+            if (current_inliers >= minInliers && current_inliers > max_inliers) {
+                max_inliers = current_inliers;
+                best_j = static_cast<int>(j);
             }
         }
 
-        if (best_index != -1) {
+        // --- 構築フェーズ ---
+        // ベストな相手が見つかった場合のみ、高価な vector 構築を行う
+        if (best_j != -1) {
+            const point& p2 = candidate_points[best_j];
+            point direction = normalize(subtract(p2, p1));
+            
             std::vector<point> inlier_points;
-            inlier_points.reserve(best_inlier_indices.size());
-            for (int idx : best_inlier_indices) {
-                inlier_points.push_back(points[idx]);
-                // cloud の点のインデックスでアクセスするので、ここでは変わらない
-                // excluded_indices[idx] = true;
+            inlier_points.reserve(max_inliers); // メモリ確保を一回に抑える
+
+            // 再度ループを回して点を回収する（計算コストよりメモリアロケーション回避を優先）
+            for (size_t k = 0; k < N; ++k) {
+                if (isPointInsideCylinder(points[k], p1, direction, cylinderRadius)) {
+                    inlier_points.push_back(points[k]);
+                }
             }
-            detectedLines.push_back(std::move(inlier_points));
+
+            // 結果リストへの追加は排他制御が必要
+            #pragma omp critical
+            {
+                detectedLines.push_back(std::move(inlier_points));
+                // excluded_indices[best_j] = true; // 元コードでコメントアウトされていた部分
+            }
         }
     }
 

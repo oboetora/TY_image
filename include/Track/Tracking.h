@@ -119,9 +119,6 @@ inline Track linearFitFixedPoint(const std::vector<point>& points, const point& 
 }
 
 inline bool giveWeight(std::vector<point>& p, float factor, float sandard_depth = 0.0f) {
-    //ルールに基づいて重みを計算し、point.valueに格納する
-    //計算方法をプリプロセッサで切り替える
-    
     //基準点のZ座標から離れるほど重みを小さくする
     // #ifdef Inverse_Proportion_Weight
     // for (int i = 0;i < p.size(); i++){
@@ -130,9 +127,10 @@ inline bool giveWeight(std::vector<point>& p, float factor, float sandard_depth 
     // #endif
 
     #ifdef Proportion_Weight
-std::cout << "Proportion_Weight is used." << std::endl;
     for (int i = 0;i < p.size(); i++){
-        p[i].value = 1.0f - factor * (std::abs(p[i].z - sandard_depth));
+        // 修正案の例：0.0fより小さくならないようにする
+        float w = 1.0f - factor * (std::abs(p[i].z - sandard_depth));
+        p[i].value = std::max(0.0f, w);
         // std::cout << "point[" << i << "] value: " << p[i].value << std::endl;
     }
     #endif

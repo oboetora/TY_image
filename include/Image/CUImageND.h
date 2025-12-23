@@ -62,6 +62,10 @@ public:
 
     voxel max_voxel();
 
+    void normalize();
+
+    void backgroundclip(float percent);
+
     int getW() const { return m_width; };
     int getH() const { return m_height; };
     int getD() const { return m_depth; };

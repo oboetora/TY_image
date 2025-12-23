@@ -170,6 +170,7 @@ add_executable(CreatePSF ../CreatePSF.cpp)
 add_executable(PSF_average ../PSF_average.cpp)
 add_executable(ImageToBT ../ImageToBT.cpp)
 add_executable(Aberration_Check ../Aberration_Check.cpp)
+# add_executable(Refitting ../Refitting.cpp)
 
 # すべての実行ファイルにライブラリをリンク
 # set(EXECUTABLES CreatePSF ImageToBT AnalizeCluster ClusterToMicroTrack ImageToCluster MicroTrackToBaseTrack BT_merge BT_merge_robast Deconvolution MagnitudeAnalysis CalcurateFFCParam Basic_Preparation ImageToClusterDeconvolved)

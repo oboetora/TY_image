@@ -55,12 +55,12 @@
 #define _CRTDBG_MAP_ALLOC
 #include <cstdlib>
 #include <crtdbg.h>
-
-#define Debug
-
 #undef byte
 
-// #define DECONVOLVED
+
+// #define Debug
+#define CLUSTERIZED
+// #define DECONVOLUTION
 
 
 void printMemoryUsage() {
@@ -135,6 +135,8 @@ int main() {
 
     // clustering
     double clustering_threshold = conf.get("Clustering.Threshold", 0.05);
+    double clustering_threshold_top = conf.get("Clustering.Threshold_Top", 0.1);
+    double clustering_threshold_bottom = conf.get("Clustering.Threshold_Bottom", 0.15);
 
     // surface detection
     int binsforsurfdetection = conf.get("SurfaceDetection.BinsForSurfaceDetection", 50);
@@ -171,8 +173,12 @@ int main() {
 
 //Algorithm Start***********************************************************************************
 //Calibration Imageのロード  ********************************************  
-#ifndef DECONVOLVED
-    initializeCUDA();
+#ifndef CLUSTERIZED
+
+    int x0 = (width - cw) / 2;
+    int y0 = (height - ch) / 2;
+    int z0 = (depth - cd) / 2;
+
     
 
     ImageND gain(width,height, 1);
@@ -181,10 +187,7 @@ int main() {
     loadImageAutoFast(calibrationDir + "\\offset.raw", offset, 32, false);
     
 
-    int x0 = (width - cw) / 2;
-    int y0 = (height - ch) / 2;
-    int z0 = (depth - cd) / 2;
-
+    
     ImageND cropped_gain = crop(gain, x0, y0, 0, cw, ch, 1);
     ImageND cropped_offset = crop(offset, x0, y0, 0, cw, ch, 1);
     
@@ -193,7 +196,10 @@ int main() {
     std::string cropped_offset_path = inputDir + "\\cropped_offset.raw";
     saveImageAuto(cropped_gain_path, cropped_gain, 32, false);
     saveImageAuto(cropped_offset_path, cropped_offset, 32, false);
+
+#ifdef DECONVOLUTION
     
+    initializeCUDA();
 
 //PSFのロード、ゼロクリア、シフト*****************************
     ImageND kernel(kw, kh, kd);
@@ -256,21 +262,15 @@ int main() {
     Release(kernelResized);
     Release(croppedNoise);
     Release(noiseImage);
-    
+#endif //DECONVOLUTION
 
     CUImageND cutopimg(cw, ch, cd);
-    
-
     CUImageND cubottomimg(cw,ch,cd);
-    
-
     CUImageND curectopimg(cw,ch,cd);
-    
-
     CUImageND curecbottomimg(cw,ch,cd);
     
     
-#endif //DECONVOLVED
+#endif //CLUSTERIZED
 
     std::vector<MicroTrack> top_tracks_all;
     std::vector<MicroTrack> bottom_tracks_all;
@@ -280,23 +280,24 @@ int main() {
 
         
         std::string inputDir_num = inputDir + "\\" + std::to_string(n);
-        #ifndef Debug
-        std::string outputDir = inputDir_num + "\\Output2";
-        std::string outputDir_MT = inputDir + "\\MicroTrack2\\" + std::to_string(n) + "\\";
+        std::string option = "";
 
-        #else 
-        std::string outputDir = inputDir_num + "\\Debug_Output";
-        std::string outputDir_MT = inputDir + "\\Debug_MicroTrack\\" + std::to_string(n) + "\\";
-
+        #ifdef Debug
+        option = "Debug_";
+        #endif
+        #ifndef DECONVOLUTION
+        option += "NoDeconvolution_";
         #endif
 
+        std::string outputDir = inputDir_num + "\\" + option + "Output";
+        std::string outputDir_MT = inputDir + "\\" + option + "MicroTrack_newLineDetection_test\\" + std::to_string(n) + "\\";
         makeDirectory(outputDir);
         std::string outputDir_ZSC = outputDir + "\\FFC_ZSC";
         makeDirectory(outputDir_ZSC);
         makeDirectory(outputDir_MT);
 
 
-#ifndef DECONVOLVED
+#ifndef CLUSTERIZED
         Timer timer;
         //Basic preparation**********************************************************************
         // std::string inputDir_num = inputDir + "\\";
@@ -313,7 +314,6 @@ int main() {
         std::cout << "loadImage took time; " << duration_s << " sec" << std::endl;
         //30679.3 MB
 
-        // ImageND img = crop(original_img, x0, y0, 0, cw, ch, depth);
         ImageND img(cw,ch,depth);
         cropInPlace(original_img, img, x0,y0,0);
         Release(original_img);
@@ -363,15 +363,8 @@ int main() {
         Timer::Time ImageSaveEnd = timer.GetTime();
         duration_s = Timer::GetDurationSeconds(ImageSaveStart, ImageSaveEnd);
         std::cout << "ImageSave took time; " << duration_s << " sec" << std::endl;
-        std::cout << "Finish Basic preparation" << n << std::endl;
-        // 30680.1 MB
-
-
-        //Deconvolution**********************************************************************
-        std::cout << "Start Deconvoluton" << std::endl;
-
+        
         invert(img);
-        //30680.1 MB
 
         // ImageND topImage    = crop(img, 0, 0, 0, img.width, img.height, img.depth / 2);
         // ImageND bottomImage = crop(img, 0, 0, img.depth / 2, img.width, img.height, img.depth / 2);
@@ -386,18 +379,12 @@ int main() {
         //分割した画像をそれぞれ既定のサイズまで拡張*
         
 
-        // Release(topImage);
-        // Release(bottomImage);
-        std::cout << "Input image size: " << topImage.width << "x" << topImage.height << "x" << topImage.depth << std::endl;
-        std::cout << "device image: " << cutopimg.getW() << "x" << cutopimg.getH() << "x" << cutopimg.getD() << std::endl;
+        
         cutopimg.copyToDevice(&topImage);
         cubottomimg.copyToDevice(&bottomImage);
-        //30680.1 MB
 
-        ImageND toprecon(topImage.width, topImage.height, topImage.depth);
-        ImageND bottomrecon(bottomImage.width, bottomImage.height, bottomImage.depth);
-        //34687.8 MB
-
+#ifdef DECONVOLUTION
+//Deconvolution**********************************************************************
         std::cout << "[Deconv] deconvolution start" << std::endl;
         Timer::Time DeconvStart = timer.GetTime();
         convolv.Deconvolution(cutopimg, curectopimg);
@@ -407,35 +394,53 @@ int main() {
         std::cout << "[Deconv] Deconvolution took time: " << duration_s << std::endl;
         
         std::cout << "Deconvolution completed" << std::endl;
-        //34688 MB
         
-        curectopimg.copyToHost(&toprecon);
-        curecbottomimg.copyToHost(&bottomrecon);
-        //後処理
+#endif //DECONVOLUTION
+        
+//後処理
+        // cutopimg.normalize();
+        // cubottomimg.normalize();
+        // std::cout << "Normalize finished" << std::endl;
+
+        // // cutopimg.backgroundclip(0.05);
+        // // cubottomimg.backgroundclip(0.05);
+        // std::cout << "Zero Clear finished" << std::endl;
+
+        ImageND toprecon(topImage.width, topImage.height, topImage.depth);
+        ImageND bottomrecon(bottomImage.width, bottomImage.height, bottomImage.depth);
+
+        toprecon = topImage;
+        bottomrecon = bottomImage;
+        // curectopimg.copyToHost(&toprecon);
+        // curecbottomimg.copyToHost(&bottomrecon);
+
         //0~1に正規化
         NormalizeImage(toprecon);
         NormalizeImage(bottomrecon);
-        std::cout << "Normalize finished" << std::endl;
+        // std::cout << "Normalize finished" << std::endl;
         
-
+        // //バックグラウンドクリア
+        BackgroundClear(toprecon);
+        BackgroundClear(bottomrecon);
+        
         //0.1以下の値をゼロクリア
-        // ZeroClear(toprecon, 0.03f);
-        // ZeroClear(bottomrecon, 0.03f);
-        
-        std::cout << "Zero Clear finished" << std::endl;
+        // ZeroClear(toprecon, 0.1f);
+        // ZeroClear(bottomrecon, 0.1f);
         
         
-        flipInX(toprecon);
-        flipInX(bottomrecon);
-        std::cout << "Flip" << std::endl;
+        
+        // flipInX(toprecon);
+        // flipInX(bottomrecon);
+        // std::cout << "Flip" << std::endl;
         //弱いメディアンフィルタ
         // medianFilter(toprecon, 3);
         // medianFilter(bottomrecon, 3);
 
         // ImageND expandedbottomrecon = crop(bottomrecon, 0, 0, z0, cw, ch, depth/2);
         
+#ifdef DECONVOLUTION
 
-        if(n % 100 == 0){
+        if(n % 100 == 1){
             std::string outputDir_psf = outputDir + "\\psf\\";
             makeDirectory(outputDir_psf);
             saveImageAuto(outputDir_psf , kernelResized, 32, true);
@@ -454,14 +459,15 @@ int main() {
 
             
         }
+#endif //DECONVOLUTION
         
         Release(topImage);
         Release(bottomImage);
         
         //30680.1 MB
 
-        std::vector<Cluster> topclusters = Clustering(toprecon, clustering_threshold, CLST_DFS);
-        std::vector<Cluster> bottomclusters = Clustering(bottomrecon, clustering_threshold, CLST_DFS);
+        std::vector<Cluster> topclusters = Clustering(toprecon, clustering_threshold_top, CLST_DFS);
+        std::vector<Cluster> bottomclusters = Clustering(bottomrecon, clustering_threshold_bottom, CLST_DFS);
         
         Release(toprecon);
         Release(bottomrecon);
@@ -475,14 +481,14 @@ int main() {
 
         // std::cout << topclusters.size() << std::endl;
         // std::cout << bottomclusters.size() << std::endl;
-#endif //DECONVOLVED
+#endif //CLUSTERIZED
 
-#ifdef DECONVOLVED
-        std::string clstinputDir = inputDir_num + "\\Output\\cluster";
+#ifdef CLUSTERIZED
+        std::string clstinputDir = outputDir +"\\cluster";
         std::vector< Cluster> topclusters = LoadClusters(clstinputDir + "\\top_clusters.clst");
         std::vector< Cluster> bottomclusters = LoadClusters(clstinputDir + "\\bottom_clusters.clst");
+        std::cout << "Loaded clusters from " << clstinputDir << std::endl;
         
-
 #endif
         std::cout << "Clusters found: " << topclusters.size() << ", " << bottomclusters.size() << std::endl;
 
@@ -547,13 +553,70 @@ int main() {
         PointCloud topPointCloud_3D = converter.convertToPointCloudByCentroid(topclusters);
         PointCloud bottomPointCloud_3D = converter.convertToPointCloudByCentroid(bottomclusters);
 
+        PointCloud topPeaks = converter.convertToPointCloudByZSlicePeaks(topclusters);
+        PointCloud bottomPeaks = converter.convertToPointCloudByZSlicePeaks(bottomclusters);
         
+        // int id = 0;
+        // for(auto& cluster : topclusters){
+        //     if(cluster.getDepth() > 50){
+
+        //         PointCloud tmpPC = converter.convertToPointCloudByZSliceCentroid({cluster});
+        //         PointCloud tmpPC_peaks = converter.convertToPointCloudByZSlicePeaks({cluster});
+        //         TGraph *clstZProfile = new TGraph();
+        //         TGraph *clstZProfile_peaks = new TGraph();
+        //         int np = 0;
+        //         for(auto& p : tmpPC.getPoints()){
+        //             clstZProfile->SetPoint(np, p.z, p.value);
+        //             np++;
+        //         }
+        //         np = 0;
+        //         for(auto& p : tmpPC_peaks.getPoints()){
+        //             clstZProfile_peaks->SetPoint(np, p.z, p.value);
+        //             np++;
+        //         }
+        //         std::string clstProfilePath = outputDir_MT + "\\cluster_profiles\\cluster_"+std::to_string(id)+"_profile.png";
+        //         makeDirectory(outputDir_MT + "\\cluster_profiles\\");
+                
+        //         double xmin = std::min(clstZProfile->GetXaxis()->GetXmin(),
+        //                clstZProfile_peaks->GetXaxis()->GetXmin());
+        //         double xmax = std::max(clstZProfile->GetXaxis()->GetXmax(),
+        //                             clstZProfile_peaks->GetXaxis()->GetXmax());
+        //         clstZProfile->GetXaxis()->SetLimits(xmin, xmax);
+        //         clstZProfile_peaks->GetXaxis()->SetLimits(xmin, xmax);
+
+        //         TCanvas *c1 = new TCanvas("c1", "Cluster Z Profile", 800, 600);
+        //         clstZProfile->SetTitle(((std::string) "Top Cluster Z Profile").c_str());
+        //         clstZProfile->GetXaxis()->SetTitle("Z (um)");
+        //         clstZProfile->GetYaxis()->SetTitle("Intensity");
+        //         clstZProfile->SetMarkerStyle(20);
+        //         clstZProfile->Draw("AP");
+        //         c1->SaveAs(clstProfilePath.c_str());
+        //         TCanvas *c2 = new TCanvas("c2", "Cluster Z Peaks Profile", 800, 600);
+        //         clstZProfile_peaks->SetTitle(((std::string) "Top Cluster Z Peaks Profile").c_str());
+        //         clstZProfile_peaks->GetXaxis()->SetTitle("Z (um)");
+        //         clstZProfile_peaks->GetYaxis()->SetTitle("Intensity");
+        //         clstZProfile_peaks->SetMarkerStyle(20);
+        //         clstZProfile_peaks->Draw("AP");
+                
+
+        //         c2->SaveAs((outputDir_MT + "\\cluster_profiles\\cluster_"+std::to_string(id)+"_peaks_profile.png").c_str());
+        //         delete c2;
+        //         delete c1;
+        //         delete clstZProfile;
+        //         id++;
+        //     }
+        // }
+
+        PointCloud topPeaks_cutted = topPeaks.getPointsInRange(0, 1000000, 0, 1000000, (topsurfaces.first+topsurfaces.second)/2.0, topsurfaces.second);
+        PointCloud bottomPeaks_cutted = bottomPeaks.getPointsInRange(0, 1000000, 0, 1000000, bottomSurfaces.first, (bottomSurfaces.first+bottomSurfaces.second)/2.0);        
         
         std::cout << "Top point cloud size: " << topPointCloud.getSize() << std::endl;
         std::cout << "Top candidate point cloud size: " << topPointCloud_3D.getSize() << std::endl;
+        std::cout << "Top peaks pcl size: " << topPeaks.getSize() << std::endl;
         
         std::cout << "Bottom point cloud size: " << bottomPointCloud.getSize() << std::endl;
         std::cout << "Bottom candidate point cloud size: " << bottomPointCloud_3D.getSize() << std::endl;
+        std::cout << "Bottom peaks pcl size: " << bottomPeaks.getSize() << std::endl;
         
         
         
@@ -575,61 +638,72 @@ int main() {
 
         MicroTrackBuilder topBuilder(top_radius, top_height, top_min_inliers, top_voxel_size, TopLayer, cutfunc);
         // std::vector<MicroTrack> topTracks = topBuilder.build(topPointCloud, line_algorithm, fit_algorithm);
-        std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPointCloud, topPointCloud_3D);
-        float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
+        // std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPointCloud, topPointCloud_3D);
+        std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPeaks, topPeaks);
+        // std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPeaks, topPointCloud_3D);
+        // std::vector<MicroTrack> topTracks = topBuilder.build_candidateLinedetection(topPeaks_cutted, topPeaks_cutted);
 
         MicroTrackBuilder bottomBuilder(bottom_radius, bottom_height, bottom_min_inliers, bottom_voxel_size, BottomLayer, cutfunc);
         // std::vector<MicroTrack> bottomTracks = bottomBuilder.build(bottomPointCloud, line_algorithm, fit_algorithm);
-        std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPointCloud, bottomPointCloud_3D);
-        float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
+        // std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPointCloud, bottomPointCloud_3D);
+        std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPeaks, bottomPeaks);
+        // std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPeaks, bottomPointCloud_3D);
+        // std::vector<MicroTrack> bottomTracks = bottomBuilder.build_candidateLinedetection(bottomPeaks_cutted, bottomPeaks_cutted);
 
 
         //検出したマイクロトラックを合成
-        merge(merge_algorithm, topTracks, topCenterZ, merge_distanse, merge_angle);
+        float topCenterZ = (topsurfaces.first + topsurfaces.second) / 2.0f;
+        float bottomCenterZ = (bottomSurfaces.first + bottomSurfaces.second) / 2.0f;
 
-        merge(merge_algorithm, bottomTracks, bottomCenterZ, merge_distanse, merge_angle);
+        std::vector<MicroTrack> topTracks_filtered = GhostRejection(topTracks, 1.0, 0.2);
+        std::vector<MicroTrack> bottomTracks_filtered = GhostRejection(bottomTracks, 1.0, 0.2);
+        topTracks = topTracks_filtered;
+        bottomTracks = bottomTracks_filtered;
+        // merge(merge_algorithm, topTracks, topCenterZ, merge_distanse, merge_angle);
+        // merge(merge_algorithm, bottomTracks, bottomCenterZ, merge_distanse, merge_angle);
 
         std::cout << "Top tracks size: " << topTracks.size() << std::endl;
         std::cout << "Bottom tracks size: " << bottomTracks.size() << std::endl;
         
 
         //トラックごとに輝度値の極大値となるような点のみを保持していく
-        for(auto& mt : topTracks){
-            std::vector<point>filteredPoints;
-            for(int i = 1; i< mt.points.size()-1;i++){
-                point prev = mt.points[i-1];
-                point curr = mt.points[i];
-                point next = mt.points[i+1];
-                if(curr.value > prev.value && curr.value > next.value){
-                    filteredPoints.push_back(curr);
-                }
-            }
-            mt.points = filteredPoints;
-        }
+        // for(auto& mt : topTracks){
+        //     std::vector<point>filteredPoints;
+        //     for(int i = 1; i< mt.points.size()-1;i++){
+        //         point prev = mt.points[i-1];
+        //         point curr = mt.points[i];
+        //         point next = mt.points[i+1];
+        //         if(curr.value > prev.value && curr.value > next.value){
+        //             filteredPoints.push_back(curr);
+        //         }
+        //     }
+        //     mt.points = filteredPoints;
+        // }
         
 
-        for(auto& mt : bottomTracks){
-            std::vector<point>filteredPoints;
-            for(int i = 1; i< mt.points.size()-1;i++){
-                point prev = mt.points[i-1];
-                point curr = mt.points[i];
-                point next = mt.points[i+1];
-                if(curr.value > prev.value && curr.value > next.value){
-                    filteredPoints.push_back(curr);
-                }
-            }
-            mt.points = filteredPoints;
-        }
-        
+        // for(auto& mt : bottomTracks){
+        //     std::vector<point>filteredPoints;
+        //     for(int i = 1; i< mt.points.size()-1;i++){
+        //         point prev = mt.points[i-1];
+        //         point curr = mt.points[i];
+        //         point next = mt.points[i+1];
+        //         if(curr.value > prev.value && curr.value > next.value){
+        //             filteredPoints.push_back(curr);
+        //         }
+        //     }
+        //     mt.points = filteredPoints;
+        // }
         
         //マイクロトラックのリフィット
         std::cout << "Refitting MicroTracks..." << std::endl;
-        // float factor = 0.01f; // 重みの係数
-        // Refit_weighted(topTracks, factor, topsurfaces.second);
-        // Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
-        JustRefit(topTracks);
-        JustRefit(bottomTracks);
+        float factor = 0.01f; // 重みの係数
+        Refit_weighted(topTracks, factor, topsurfaces.second);
+        Refit_weighted(bottomTracks, factor, bottomSurfaces.first);
+        // JustRefit(topTracks);
+        // JustRefit(bottomTracks);
         std::cout << "Refitting complete" << std::endl;
+
+
         //マイクロトラックの保存
         std::filesystem::path topTrackFilename = std::filesystem::path(outputDir_MT) / "topMT.root";
         std::filesystem::path bottomTrackFilename = std::filesystem::path(outputDir_MT) / "bottomMT.root";
@@ -641,9 +715,9 @@ int main() {
         bottom_tracks_all.insert(bottom_tracks_all.end(), bottomTracks.begin(), bottomTracks.end());
         std::cout << "MicroTrack detection complete for index " << n << std::endl;
     }
-    std::string mtoutputDir = inputDir + "\\MicroTrack2_all\\";
-    saveMicroTracks(top_tracks_all, mtoutputDir + "\\All_TopMT.root", 0.0f, 0.0f);
-    saveMicroTracks(bottom_tracks_all, mtoutputDir + "\\All_BottomMT.root", 0.0f, 0.0f);
+    // std::string mtoutputDir = inputDir + "\\MicroTrack2_all\\";
+    // saveMicroTracks(top_tracks_all, mtoutputDir + "\\All_TopMT.root", 0.0f, 0.0f);
+    // saveMicroTracks(bottom_tracks_all, mtoutputDir + "\\All_BottomMT.root", 0.0f, 0.0f);
     return 0;
 }
 

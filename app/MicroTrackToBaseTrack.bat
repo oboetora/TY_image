@@ -12,8 +12,8 @@ set "CONDITION=chainLineDetection_anglechain_2Ddistance_WeightedFit"
 echo [INFO] Starting processing from %START% to %END%...
 
 for /L %%i in (%START%,1,%END%) do (
-    set "INPUT=!BASE!\MicroTrack2\%%i"
-    set "OUTPUT=!BASE!\BaseTrack_universal\%%i"
+    set "INPUT=!BASE!\NoDeconvolution_MicroTrack_newLineDetection_test\%%i"
+    set "OUTPUT=!BASE!\NoDeconvolution_BaseTrack_newLineDetection_test\%%i"
 
     REM 出力フォルダを作成（存在しなければ）
     if not exist "!OUTPUT!" (
@@ -33,7 +33,7 @@ for /L %%i in (%START%,1,%END%) do (
     )
 )
 
-"C:\Users\LEPP\src\TY_image\app\cubuild\Release\BT_Merge.exe" "!BASE!/BaseTrack_universal/"
+"C:\Users\LEPP\src\TY_image\app\cubuild\Release\BT_Merge.exe" "!BASE!/NoDeconvolution_BaseTrack_newLineDetection_test/"
 
 echo.
 echo [INFO] All done.

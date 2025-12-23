@@ -21,6 +21,17 @@ __global__ void scaleKernel(float* data, int width, int height, int depth, float
     }
 }
 
+__global__ void clipKernel(float* __restrict__ data, int width, int height, int depth, float threshold) {
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    int z = blockIdx.z * blockDim.z + threadIdx.z;
+
+    if (x < width && y < height && z < depth) {
+        int index = z * height * width + y * width + x;
+        if(data[index] < threshold) data[index] = 0.0f;
+    }
+}
+
 __global__ void shiftKernel(const float* src, float* dst,
                             int w, int h, int d,
                             float dx, float dy, float dz)
@@ -82,37 +93,7 @@ __global__ void shiftKernel(const float* src, float* dst,
 
 
 
-// __global__ void reduceSumKernel(const float* data, double* blockSum, int N)
-// {
-//     extern __shared__ double s[];
 
-//     int idx = blockDim.x * blockIdx.x + threadIdx.x;
-//     int tid = threadIdx.x;
-
-//     double v = 0.0;
-//     if (idx < N) v = data[idx];
-
-//     s[tid] = v;
-//     __syncthreads();
-
-//     // reduction in shared memory
-//     for (int step = blockDim.x / 2; step > 0; step >>= 1) {
-//         if (tid < step) {
-//             s[tid] += s[tid + step];
-//         }
-//         __syncthreads();
-//     }
-
-//     if (tid == 0) blockSum[blockIdx.x] = s[0];
-// }
-
-// __global__ void normalizeKernel(float* data, int N, double sum)
-// {
-//     int idx = blockIdx.x * blockDim.x + threadIdx.x;
-//     if (idx < N) {
-//         data[idx] /= (float)sum;
-//     }
-// }
 
 
 namespace CUImageKernel {
@@ -134,11 +115,6 @@ namespace CUImageKernel {
         scaleKernel<<<gridDim, blockDim>>>(data, width, height, depth, factor);
         cudaDeviceSynchronize();
 
-        cudaError_t error = cudaGetLastError();
-        if (error != cudaSuccess) {
-            std::cerr << "CUDA Kernel launch 出力: " << cudaGetErrorString(error) << std::endl;
-            throw std::runtime_error("CUDA kernel launch failed");
-        }
         CUDAErrorCheck();
     }
 
@@ -162,40 +138,50 @@ namespace CUImageKernel {
         *out_max_val = *max_iter;
     }
 
-    // void Shift(float* data, int width, int height, int depth, float dx, float dy, float dz)
-    // {
-    //     dim3 blockDim(8, 8, 8);
-    //     dim3 gridDim((width + blockDim.x - 1) / blockDim.x, (height + blockDim.y - 1) / blockDim.y, (depth + blockDim.z - 1) / blockDim.z);
+    float BrightnessPixelsMean(const float* data, int width, int height, int depth, float percent)
+    {
+        int size = width * height * depth;
+        float out_mean;
+        if (size <= 0) {
+            out_mean = 0.0f;
+            return out_mean;
+        }
 
-    //     float* dev_out;
-    //     cudaMalloc((void**)&dev_out, sizeof(float) * width * height * depth);
+        using thrust::device_ptr;
+        using thrust::sort;
+        using thrust::plus;
+        using thrust::reduce;
 
-    //     shiftKernel<<<gridDim, blockDim>>>(data, dev_out,
-    //                                         width, height, depth,
-    //                                         dx, dy, dz);
-    //     cudaDeviceSynchronize();
-    //     CUDAErrorCheck();
-    //     cudaMemcpy(data, dev_out, sizeof(float) * width * height * depth, cudaMemcpyDeviceToDevice);
-    //     cudaFree(dev_out);
-    // }
+        // 1. device_ptr 化
+        device_ptr<const float> d_in(data);
 
-    // void NormalizeSum1(float* data, int width, int height, int depth)
-    // {
-    //     dim3 blockDim(8, 8, 8);
-    //     dim3 gridDim((width + blockDim.x - 1) / blockDim.x, (height + blockDim.y - 1) / blockDim.y, (depth + blockDim.z - 1) / blockDim.z);
-    //     double* blocksum;
-    //     int n = width*height*depth;
-    //     reduceSumKernel<<<gridDim, blockDim>>>(data, blocksum, N);
-    //     CUDAErrorCheck();
-    //     // ホスト側で合計を計算
-    //     std::vector<double> h_blocksum(gridDim.x * gridDim.y * gridDim.z);
-    //     cudaMemcpy(h_blocksum.data(), blocksum, sizeof(double) * h_blocksum.size(), cudaMemcpyDeviceToHost);
-    //     double totalSum = 0.0;
-    //     for (double val : h_blocksum) {
-    //         totalSum += val;
-    //     }
-    //     cudaFree(blocksum);
+        // 2. 上位 5% を抽出するため、一時バッファを確保（GPU）
+        thrust::device_vector<float> tmp(size);
+        thrust::copy(d_in, d_in + size, tmp.begin());
+
+        // 3. 降順ソート
+        thrust::sort(tmp.begin(), tmp.end(), thrust::greater<float>());
+
+        // 4. 上位 5% の要素数
+        int topN = static_cast<int>(size * percent);
+        if (topN < 1) topN = 1;
+
+        // 5. 上位 topN 個を合計
+        float sum = thrust::reduce(tmp.begin(), tmp.begin() + topN, 0.0f, thrust::plus<float>());
+
+        // 6. 平均を出力
+        return sum / topN;
+    }
+
+    void Clip(float* data, int width, int height, int depth, float threshold){
+        // スレッド数とブロックサイズを定義
+        dim3 blockDim(8, 8, 8);
+        dim3 gridDim((width + blockDim.x - 1) / blockDim.x, (height + blockDim.y - 1) / blockDim.y, (depth + blockDim.z - 1) / blockDim.z);
+
+        // CUDA カーネルを起動
+        clipKernel<<<gridDim, blockDim>>>(data, width, height, depth, threshold);
+        cudaDeviceSynchronize();
         
-    // }
-
+        CUDAErrorCheck();
+    }
 }

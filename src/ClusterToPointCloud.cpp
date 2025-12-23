@@ -40,6 +40,45 @@ PointCloud ClusterToPointCloud::convertToPointCloudByZSliceCentroid(const std::v
 
 
 
+PointCloud ClusterToPointCloud::convertToPointCloudByZSlicePeaks(const std::vector<Cluster>& clusters){
+    PointCloud output;
+    for(int i = 0;i < clusters.size();i++){
+        if(clusters[i].getWidth() < minimumclusterwidth &&
+           clusters[i].getHeight() < minimumclusterheight ||
+           clusters[i].getDepth() < minimumclusterdepth) {
+            continue; // 最小サイズを満たさないクラスタはスキップ
+        }
+
+        //Zプロファイルを取得
+        std::vector<point> zCentroids = clusters[i].getCOGProfile();
+
+        //ローカルピークのみを保持していく
+        int npoint = 0;
+        for(int z = 1; z < zCentroids.size(); z++){
+
+            point prev = transformVoxelToPhysical(zCentroids[z-1]);
+            point curr = transformVoxelToPhysical(zCentroids[z]);
+            point next = transformVoxelToPhysical(zCentroids[z+1]);
+            if(curr.value > prev.value && curr.value > next.value){
+                PointCloud peakaround;
+                peakaround.addPoint(prev);
+                peakaround.addPoint(curr);
+                peakaround.addPoint(next);
+                
+                point peakCOG = peakaround.getCOG();
+                peakCOG.id = npoint;
+                //重心計算
+                output.addPoint(peakCOG);
+                npoint++;
+
+                // std::cout << "Cluster " << i << " x:" << peakCOG.x << " y:" << peakCOG.y << " z:" << peakCOG.z << std::endl;
+            }
+        }
+    }
+    return output;
+}
+
+
 point ClusterToPointCloud::transformVoxelToPhysical(const point& p) const {
     point output;
     output.id = p.id;

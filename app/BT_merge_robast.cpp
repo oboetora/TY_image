@@ -80,12 +80,12 @@ int main(int argc, char* argv[]) {
             std::vector<Point2D> angles_for_robust_average;
             std::vector<BaseTrack> basetracks_for_robust_average;
             double fit_mean = 0.0;
-            TH1D* htx = new TH1D("htx","htx",100,-0.01,0.030);
+            TH1D* htx = new TH1D("htx","htx",100,-0.5,0.5);
             for(auto &bt : bts){
                 if(std::fabs(bt.getTopMicroTrack().getTx() - bt.getTx() - 0.002) < 0.025 &&
                    std::fabs(bt.getBottomMicroTrack().getTx() - bt.getTx() - 0.005) < 0.025 &&
-                   bt.getTopMicroTrack().getPoints().size() >5 &&
-                   bt.getBottomMicroTrack().getPoints().size() >5){
+                   bt.getTopMicroTrack().getPoints().size() >8 &&
+                   bt.getBottomMicroTrack().getPoints().size() >8){
                     htx->Fill(bt.getTx());
                     Point2D p = {bt.getTx(), bt.getTy()};
                     angles_for_robust_average.push_back(p);
@@ -96,13 +96,13 @@ int main(int argc, char* argv[]) {
                 
 
             }
-            TF1* fitgaus = new TF1("gaus","gaus",0.005,0.025);
-            fitgaus->SetParameters(1,0,0.0008);
-            htx->Fit("gaus","","",0.008,0.0012);
+            // TF1* fitgaus = new TF1("gaus","gaus",0.005,0.025);
+            // fitgaus->SetParameters(1,0,0.0008);
+            // htx->Fit("gaus","","",0.008,0.0012);
             std::cout << "fileopen" << std::endl;
             f.cd();
             htx->Write();
-            fit_mean = fitgaus->GetParameter(1);
+            // fit_mean = fitgaus->GetParameter(1);
             saveBaseTracksToNtuple(basetracks_for_robust_average, basePath+"/" + std::to_string(i) +"/baseTracks_forGaussianCalib.root",0,0);
             if(angles_for_robust_average.size() == 0){
                 std::cerr << "Warning: No valid BaseTracks for robust average in " << filepath << ". Skipping this file." << std::endl;
@@ -180,64 +180,64 @@ int main(int argc, char* argv[]) {
 
     f.Close();
 
-    //ゴーストリジェクション
-    int rejected = 0;
-    std::vector<BaseTrack> filteredBaseTracks; // 名前を修正
-    std::vector<int> rejected_iterator;
+    // //ゴーストリジェクション
+    // int rejected = 0;
+    // std::vector<BaseTrack> filteredBaseTracks; // 名前を修正
+    // std::vector<int> rejected_iterator;
 
-    for (int i = 0; i < calibrated_BTS_forsave.size(); i++) {
-        auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
-        if (it != rejected_iterator.end()) continue;
+    // for (int i = 0; i < calibrated_BTS_forsave.size(); i++) {
+    //     auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
+    //     if (it != rejected_iterator.end()) continue;
 
-        for (int j = i + 1; j < calibrated_BTS_forsave.size(); j++) {
-            auto it2 = std::find(rejected_iterator.begin(), rejected_iterator.end(), j);
-            if (it2 != rejected_iterator.end()) continue;
+    //     for (int j = i + 1; j < calibrated_BTS_forsave.size(); j++) {
+    //         auto it2 = std::find(rejected_iterator.begin(), rejected_iterator.end(), j);
+    //         if (it2 != rejected_iterator.end()) continue;
 
-            BaseTrack& bt1 = calibrated_BTS_forsave[i];  // 参照を使用
-            BaseTrack& bt2 = calibrated_BTS_forsave[j];  // 参照を使用
+    //         BaseTrack& bt1 = calibrated_BTS_forsave[i];  // 参照を使用
+    //         BaseTrack& bt2 = calibrated_BTS_forsave[j];  // 参照を使用
 
-            double x11 = static_cast<double>(bt1.getPoint1().x);
-            double x21 = static_cast<double>(bt2.getPoint1().x);
-            double y11 = static_cast<double>(bt1.getPoint1().y);
-            double y21 = static_cast<double>(bt2.getPoint1().y);
+    //         double x11 = static_cast<double>(bt1.getPoint1().x);
+    //         double x21 = static_cast<double>(bt2.getPoint1().x);
+    //         double y11 = static_cast<double>(bt1.getPoint1().y);
+    //         double y21 = static_cast<double>(bt2.getPoint1().y);
 
-            double x12 = static_cast<double>(bt1.getPoint2().x);
-            double x22 = static_cast<double>(bt2.getPoint2().x);
-            double y12 = static_cast<double>(bt1.getPoint2().y);
-            double y22 = static_cast<double>(bt2.getPoint2().y);
+    //         double x12 = static_cast<double>(bt1.getPoint2().x);
+    //         double x22 = static_cast<double>(bt2.getPoint2().x);
+    //         double y12 = static_cast<double>(bt1.getPoint2().y);
+    //         double y22 = static_cast<double>(bt2.getPoint2().y);
 
-            double dx1 = x11 - x21;
-            double dx2 = x12 - x22;
-            double dy1 = y11 - y21;
-            double dy2 = y12 - y22;
+    //         double dx1 = x11 - x21;
+    //         double dx2 = x12 - x22;
+    //         double dy1 = y11 - y21;
+    //         double dy2 = y12 - y22;
 
-            double dr1 = std::sqrt(dx1 * dx1 + dy1 * dy1);
-            double dr2 = std::sqrt(dx2 * dx2 + dy2 * dy2);
+    //         double dr1 = std::sqrt(dx1 * dx1 + dy1 * dy1);
+    //         double dr2 = std::sqrt(dx2 * dx2 + dy2 * dy2);
 
-            if (dr1 < 0.0001 || dr2 < 0.0001) {
-                int ph1 = bt1.getTopMicroTrack().getPoints().size() + bt1.getBottomMicroTrack().getPoints().size();
-                int ph2 = bt2.getTopMicroTrack().getPoints().size() + bt2.getBottomMicroTrack().getPoints().size();
+    //         if (dr1 < 0.0001 || dr2 < 0.0001) {
+    //             int ph1 = bt1.getTopMicroTrack().getPoints().size() + bt1.getBottomMicroTrack().getPoints().size();
+    //             int ph2 = bt2.getTopMicroTrack().getPoints().size() + bt2.getBottomMicroTrack().getPoints().size();
 
-                if (ph1 >= ph2) {
-                    rejected_iterator.push_back(j); // bt2 を reject
-                } else {
-                    rejected_iterator.push_back(i); // bt1 を reject
-                }
-                 rejected++;
-            }
-        }
-    }
+    //             if (ph1 >= ph2) {
+    //                 rejected_iterator.push_back(j); // bt2 を reject
+    //             } else {
+    //                 rejected_iterator.push_back(i); // bt1 を reject
+    //             }
+    //              rejected++;
+    //         }
+    //     }
+    // }
 
-    //生き残ったtrackをfilteredBaseTracksに入れる
-    for (int i = 0; i < calibrated_BTS_forsave.size(); i++) {
-        auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
-        if (it == rejected_iterator.end()) {
-            filteredBaseTracks.push_back(calibrated_BTS_forsave[i]);
-        }
-    }
+    // //生き残ったtrackをfilteredBaseTracksに入れる
+    // for (int i = 0; i < calibrated_BTS_forsave.size(); i++) {
+    //     auto it = std::find(rejected_iterator.begin(), rejected_iterator.end(), i);
+    //     if (it == rejected_iterator.end()) {
+    //         filteredBaseTracks.push_back(calibrated_BTS_forsave[i]);
+    //     }
+    // }
 
-    std::cout << "Ghost rejection done, " << rejected << " tracks were rejected!" << std::endl;
-    calibrated_BTS_forsave = filteredBaseTracks;  // baseTracks を生き残ったトラックで更新
+    // std::cout << "Ghost rejection done, " << rejected << " tracks were rejected!" << std::endl;
+    // calibrated_BTS_forsave = filteredBaseTracks;  // baseTracks を生き残ったトラックで更新
 
     saveBaseTracksToNtuple(calibrated_BTS_forsave, outputFileName);
     

@@ -263,6 +263,8 @@ int main(int argc, char* argv[]) {
         ImageND averageImage(cw,ch,cd);
         loadImageAutoFast(inputDir_ProcessedImage, averageImage, 32, true);
 #endif //IMAGEPROCESSED
+        std::vector< Cluster> allclst = Clustering(averageImage, 0.01, CLST_DFS);
+        auto surface = SurfaceDetection(allclst, depth, 0.1, 10, 4, inputDir_ProcessedImage+"\\surface.png", inputDir_ProcessedImage+"\\surface.root", SurfaceDetection_ClusterDistribution);
 
         //程よく画像をカット
         ImageND croppedAverageImage(20,15,300);
